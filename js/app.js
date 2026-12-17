@@ -684,6 +684,13 @@
   // ---------------------------------------------------------------------------
   // Edit one homework item (slide-up panel)
   // ---------------------------------------------------------------------------
+  // "You have studied 50 min for this" (from the focus timer's log).
+  function studiedLine(id) {
+    const total = (data.studyLog || []).filter(function (x) { return x.taskId === id; })
+      .reduce(function (sum, x) { return sum + x.minutes; }, 0);
+    return total ? '<p class="field-hint studied">Studied for this with the timer: <b>' + fmtMinutes(total) + "</b>.</p>" : "";
+  }
+
   function openHomeworkSheet(id) {
     const h = data.homework.find(function (x) { return x.id === id; });
     if (!h) return;
@@ -697,6 +704,7 @@
           '<div class="field-row"><input id="hwReminder" type="datetime-local" value="' + esc(h.reminder || "") + '">' +
           '<button type="button" class="mini-btn" id="hwNoReminder">None</button></div>' +
           '<p class="field-hint">Shows a message in Study Mate at this time, if the app is open.</p></div>' +
+        studiedLine(h.id) +
         '<p class="field-error" id="hwError" role="alert"></p>' +
         '<button class="btn" type="submit">Save</button>' +
       "</form>" +
@@ -977,18 +985,255 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Screen: Timer (placeholder until Phase 2)
+  // Screen: Timer (Pomodoro). The rules live in js/pomodoro.js.
   // ---------------------------------------------------------------------------
+  const PHASE_NAMES = { focus: "Focus", short: "Short break", long: "Long break" };
+  const RING = 2 * Math.PI * 100;       // the length of the ring's circle line
+  let timerState = null;                // loaded in loadAll()
+  let timerLoop = null;                 // redraws the clock while you look at it
+
+  function saveTimer() { return StudyData.saveTimerState(timerState); }
+
+  function fmtMinutes(m) {
+    if (m < 60) return m + " min";
+    return Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  }
+  function hhmm(d) { return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+
+  // Write one finished (or reset) focus session into your study log.
+  function logFocus(ms, endedAt, taskId) {
+    const minutes = Math.round(ms / 60000);
+    if (minutes < 1) return Promise.resolve();
+    const task = data.homework.find(function (h) { return h.id === taskId; });
+    return StudyData.addStudySession({
+      start: new Date(endedAt - ms).toISOString(),
+      at: new Date(endedAt).toISOString(),
+      minutes: minutes,
+      taskId: task ? task.id : null,
+      subject: task ? task.subject : null,
+      title: task ? task.title : null,
+    }).then(function () { return StudyData.getStudyLog(); }).then(function (log) { data.studyLog = log; });
+  }
+
+  // ---- Sound ----
+  // iPhones only allow sound after you tap something, so we "unlock" the
+  // sound player when you press Start. The chime is made by the browser
+  // (three soft notes), so there is no sound file to download.
+  let audio = null;
+  function unlockAudio() {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+    } catch (err) { audio = null; }
+  }
+  function chime() {
+    if (!data.timerSettings.sound || !audio) return;
+    if (audio.state === "suspended") audio.resume();
+    const t = audio.currentTime + 0.05;
+    [1046.5, 1318.5, 1568].forEach(function (freq, i) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t + i * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.35, t + i * 0.22 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.22 + 0.9);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t + i * 0.22);
+      osc.stop(t + i * 0.22 + 1);
+    });
+  }
+
+  // Runs every second on every screen (and when you come back to the app).
+  // If the end time has passed, finish the session, log it and chime.
+  function checkTimer() {
+    if (!timerState) return;
+    const now = Date.now();
+    if (timerState.status === "running") {
+      document.title = Pomodoro.clock(Pomodoro.remaining(timerState, now)) + " \u00B7 " + PHASE_NAMES[timerState.phase];
+    } else if (document.title !== "Study Mate") {
+      document.title = "Study Mate";
+    }
+    if (!Pomodoro.isFinished(timerState, now)) return;
+    const r = Pomodoro.finish(timerState, data.timerSettings);
+    timerState = r.state;
+    saveTimer();
+    const wasFocus = r.finished.phase === "focus";
+    const late = now - r.finished.endedAt > 90000;    // noticed more than 1.5 minutes after it ended
+    (wasFocus ? logFocus(r.finished.ms, r.finished.endedAt, r.finished.taskId) : Promise.resolve()).then(function () {
+      if (currentTab === "timer") renderTimer();
+    });
+    document.title = "Study Mate";
+    chime();
+    toast(wasFocus
+      ? (late ? "Your focus session ended at " + hhmm(new Date(r.finished.endedAt)) + ". " : "Focus session done. ") +
+        "Time for a " + (timerState.phase === "long" ? "long" : "short") + " break."
+      : "Break over. Ready to focus?");
+  }
+  setInterval(checkTimer, 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkTimer(); });
+
   function renderTimer() {
+    const st = timerState;
+    const set = data.timerSettings;
+    const now = Date.now();
+    const rem = Pomodoro.remaining(st, now);
+    const isBreak = st.phase !== "focus";
+    const running = st.status === "running";
+
+    // Homework you can link this session to: not done yet, soonest first.
+    const open = data.homework.filter(function (h) { return !h.done; })
+      .sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+    const linked = data.homework.find(function (h) { return h.id === st.taskId; });
+
+    // Today's study log.
+    const todayIso = toISODate(new Date());
+    const todays = (data.studyLog || []).filter(function (x) { return toISODate(new Date(x.at)) === todayIso; });
+    const todayTotal = todays.reduce(function (sum, x) { return sum + x.minutes; }, 0);
+
+    let dots = "";
+    for (let i = 0; i < Pomodoro.ROUNDS; i++) {
+      dots += '<span class="round-dot' + (i < st.round % Pomodoro.ROUNDS || (st.phase === "long" && i < Pomodoro.ROUNDS) ? " is-done" : "") + '"></span>';
+    }
+
+    function stepper(key, label, min, max, step) {
+      return '<div class="stepper"><span class="stepper-label">' + label + "</span>" +
+        '<button type="button" class="step-btn" data-key="' + key + '" data-step="' + (-step) + '" data-min="' + min + '" data-max="' + max + '" aria-label="Shorter ' + label + '">\u2212</button>' +
+        '<span class="step-value" aria-live="polite">' + set[key] + " min</span>" +
+        '<button type="button" class="step-btn" data-key="' + key + '" data-step="' + step + '" data-min="' + min + '" data-max="' + max + '" aria-label="Longer ' + label + '">+</button></div>';
+    }
+
     app.innerHTML =
       '<div class="view">' +
-        '<header class="view-head"><h1 class="view-title">Focus timer</h1></header>' +
-        '<div class="timer-empty">' +
-          '<div class="orbit" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-ring two"></div><div class="orbit-time">25:00</div></div>' +
-          '<p class="empty-lead">The timer arrives in Phase 2.</p>' +
-          "<p>You will choose how long to focus and how long to rest, then start a session here.</p>" +
+        '<header class="view-head"><h1 class="view-title">Focus timer</h1>' +
+          '<p class="view-sub" id="timerSub">' + (running ? PHASE_NAMES[st.phase] + " until " + hhmm(new Date(st.endAt)) + "." : st.status === "paused" ? "Paused." : "Ready when you are.") + "</p></header>" +
+        '<div class="phase-pills" aria-label="Phase">' +
+          ["focus", "short", "long"].map(function (p) {
+            return '<span class="phase-pill' + (p === st.phase ? " is-on" : "") + '">' + PHASE_NAMES[p] + "</span>";
+          }).join("") +
         "</div>" +
+        '<div class="dial' + (isBreak ? " is-break" : "") + (running ? " is-running" : "") + '">' +
+          '<svg viewBox="0 0 220 220" aria-hidden="true">' +
+            '<defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5EEAD4"/><stop offset="1" stop-color="#A855F7"/></linearGradient></defs>' +
+            '<circle class="dial-track" cx="110" cy="110" r="100"/>' +
+            '<circle class="dial-ring" id="dialRing" cx="110" cy="110" r="100" stroke-dasharray="' + RING.toFixed(1) + '" stroke-dashoffset="' + (RING * (1 - rem / st.phaseMs)).toFixed(1) + '"/>' +
+          "</svg>" +
+          '<div class="dial-face"><div class="dial-time" id="dialTime" role="timer" aria-live="off">' + Pomodoro.clock(rem) + "</div>" +
+            '<div class="dial-round">' + dots + "</div>" +
+            '<div class="dial-label">' + (linked && !isBreak ? esc(linked.title) : PHASE_NAMES[st.phase]) + "</div></div>" +
+        "</div>" +
+        '<div class="timer-controls">' +
+          '<button type="button" class="round-btn" id="tReset" aria-label="Reset">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4"/></svg><span>Reset</span></button>' +
+          '<button type="button" class="play-btn" id="tStart">' + (running ? "Pause" : st.status === "paused" ? "Resume" : "Start") + "</button>" +
+          '<button type="button" class="round-btn" id="tSkip" aria-label="Skip to next">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l8 6-8 6V6ZM17.5 6v12"/></svg><span>Skip</span></button>' +
+        "</div>" +
+        '<div class="field timer-link"><label for="tTask">Studying for</label>' +
+          '<select id="tTask" class="tt-subject">' +
+            '<option value="">Nothing in particular</option>' +
+            open.map(function (h) {
+              return '<option value="' + esc(h.id) + '"' + (h.id === st.taskId ? " selected" : "") + ">" + esc(subject(h.subject).name + ": " + h.title) + "</option>";
+            }).join("") +
+          "</select>" +
+          (open.length ? "" : '<p class="field-hint">Add homework to link a session to it.</p>') +
+        "</div>" +
+        '<h2 class="section-title">Today<span class="count">' + (todayTotal ? fmtMinutes(todayTotal) + " studied" : "") + "</span></h2>" +
+        (todays.length
+          ? '<ul class="study-log">' + todays.slice().reverse().map(function (x) {
+              return '<li style="--c:' + (x.subject ? subject(x.subject).colour : "var(--lamp)") + '"><span class="dot"></span>' +
+                '<span class="log-what">' + esc(x.title || "Focus session") + "<small>Finished at " + hhmm(new Date(x.at)) + "</small></span>" +
+                '<span class="log-min">' + fmtMinutes(x.minutes) + "</span></li>";
+            }).join("") + "</ul>"
+          : '<div class="empty"><p class="empty-lead">No focus sessions yet today.</p><p>Finish a session (or reset after a minute or more) and it shows up here.</p></div>') +
+        '<details class="timer-settings"><summary>Lengths and sound</summary>' +
+          stepper("focus", "Focus", 5, 120, 5) +
+          stepper("shortBreak", "Short break", 1, 30, 1) +
+          stepper("longBreak", "Long break", 5, 60, 5) +
+          '<label class="switch-row"><span>Sound when a session ends</span><input type="checkbox" id="tSound"' + (set.sound ? " checked" : "") + "></label>" +
+          '<button type="button" class="btn quiet" id="tTest">Play the sound</button>' +
+          '<p class="field-hint">Long break after every ' + Pomodoro.ROUNDS + " focus sessions. New lengths apply to the next session.</p>" +
+        "</details>" +
       "</div>";
+
+    wireTimer();
+    startTimerLoop();
+  }
+
+  // Redraw the clock 4 times a second while you look at it. This is only
+  // for the display: the real time always comes from the end timestamp.
+  function startTimerLoop() {
+    clearInterval(timerLoop);
+    timerLoop = setInterval(function () {
+      const timeEl = document.getElementById("dialTime");
+      if (!timeEl) { clearInterval(timerLoop); return; }
+      const rem = Pomodoro.remaining(timerState, Date.now());
+      timeEl.textContent = Pomodoro.clock(rem);
+      document.getElementById("dialRing").setAttribute("stroke-dashoffset", (RING * (1 - rem / timerState.phaseMs)).toFixed(1));
+    }, 250);
+  }
+
+  function wireTimer() {
+    document.getElementById("tStart").addEventListener("click", function () {
+      unlockAudio();
+      const now = Date.now();
+      timerState = timerState.status === "running" ? Pomodoro.pause(timerState, now) : Pomodoro.start(timerState, now);
+      saveTimer();
+      renderTimer();
+      app.firstElementChild.style.animation = "none";
+    });
+    document.getElementById("tReset").addEventListener("click", function () {
+      const before = timerState;
+      const r = Pomodoro.reset(timerState, data.timerSettings, Date.now());
+      timerState = r.state;
+      saveTimer();
+      const minutes = Math.round(r.focusedMs / 60000);
+      logFocus(r.focusedMs, Date.now(), before.taskId).then(function () {
+        renderTimer();
+        app.firstElementChild.style.animation = "none";
+        if (minutes >= 1) toast("Logged " + fmtMinutes(minutes) + " of focus.");
+      });
+    });
+    document.getElementById("tSkip").addEventListener("click", function () {
+      if (timerState.phase === "focus" && Pomodoro.focusedMs(timerState, Date.now()) >= 60000) {
+        // Skipping a focus session you started still counts the time you did.
+        logFocus(Pomodoro.focusedMs(timerState, Date.now()), Date.now(), timerState.taskId);
+      }
+      timerState = Pomodoro.skip(timerState, data.timerSettings);
+      saveTimer();
+      renderTimer();
+      app.firstElementChild.style.animation = "none";
+    });
+    document.getElementById("tTask").addEventListener("change", function (e) {
+      timerState = Object.assign({}, timerState, { taskId: e.target.value || null });
+      saveTimer();
+      renderTimer();
+      app.firstElementChild.style.animation = "none";
+    });
+    app.querySelectorAll(".step-btn").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const key = b.dataset.key;
+        const value = Math.min(Number(b.dataset.max), Math.max(Number(b.dataset.min), data.timerSettings[key] + Number(b.dataset.step)));
+        const change = {};
+        change[key] = value;
+        StudyData.saveTimerSettings(change).then(function (saved) {
+          data.timerSettings = saved;
+          timerState = Pomodoro.applySettings(timerState, saved);
+          saveTimer();
+          renderTimer();
+          app.firstElementChild.style.animation = "none";
+          app.querySelector(".timer-settings").open = true;
+        });
+      });
+    });
+    document.getElementById("tSound").addEventListener("change", function (e) {
+      StudyData.saveTimerSettings({ sound: e.target.checked }).then(function (saved) { data.timerSettings = saved; });
+    });
+    document.getElementById("tTest").addEventListener("click", function () {
+      unlockAudio();
+      if (!data.timerSettings.sound) { toast("Sound is turned off."); return; }
+      chime();
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1197,17 +1442,20 @@
       StudyData.getDeadlines(),
       StudyData.getTimerSettings(),
       StudyData.getLastBackup(),
+      StudyData.getStudyLog(),
+      StudyData.getTimerState(),
     ]).then(function (r) {
       const subjects = {};
       r[0].forEach(function (s) { subjects[s.id] = s; });
       data = {
         subjects: subjects, periods: r[1], timetable: r[2], homework: r[3], exams: r[4],
-        afterSchool: r[5], deadlines: r[6], timerSettings: r[7], lastBackup: r[8],
+        afterSchool: r[5], deadlines: r[6], timerSettings: r[7], lastBackup: r[8], studyLog: r[9],
       };
+      timerState = r[10] || Pomodoro.fresh(data.timerSettings);
     });
   }
 
-  loadAll().then(function () { show(); checkReminders(); }).catch(function (err) {
+  loadAll().then(function () { show(); checkReminders(); checkTimer(); }).catch(function (err) {
     console.error(err);
     app.innerHTML =
       '<div class="view load-error"><h1 class="view-title">Your study data did not load.</h1>' +
