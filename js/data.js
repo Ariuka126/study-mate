@@ -134,6 +134,18 @@
     { id: "s1-5",   subject: "s1",   name: "Statistics 1, Paper 5",     date: "2027-06-08" },
   ];
 
+  // ---- Scholarship plan (China) ---------------------------------------------
+  // SAMPLE dates only. Replace them with the real deadlines when you know them.
+  const deadlines = [
+    { id: "hit-email",  name: "Send the email to HIT",       date: "2027-01-08" },
+    { id: "hskk",       name: "HSKK results come out",       date: "2027-01-22" },
+    { id: "heu-open",   name: "HEU applications open",       date: "2027-02-01" },
+    { id: "csca-reg",   name: "CSCA registration closes",    date: "2027-02-26" },
+    { id: "hit-open",   name: "HIT applications open",       date: "2027-03-01" },
+    { id: "heu-close",  name: "HEU applications close",      date: "2027-04-30" },
+    { id: "hit-close",  name: "HIT applications close",      date: "2027-05-15" },
+  ];
+
   // ---- Helpers --------------------------------------------------------------
   // Hand out copies, so other files can never change the data by accident.
   function answer(value) {
@@ -178,5 +190,6 @@
     },
 
     getExams: function () { return answer(exams); },
+    getDeadlines: function () { return answer(deadlines); },
   };
 })();

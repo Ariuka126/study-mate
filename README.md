@@ -54,6 +54,8 @@ git restore js/app.js
 
 ## Phases
 
-- [x] Phase 1: design and screens with sample data
-- [ ] Phase 2: real homework saving, real Today view, Pomodoro timer
-- [ ] Phase 3: calendar (.ics) export and a daily summary
+- [x] Phase 1: design and screens with sample data, quick-add homework, scholarship deadlines in the countdown
+- [ ] Phase 2: real saving, edit and delete homework, backup and export to a file, works offline, Pomodoro timer
+- [ ] Phase 3: calendar (.ics) export for reminders, daily summary
+- [ ] Phase 4: past paper tracker, syllabus topic checklist, study log and streak, timer linked to a task
+- [ ] Phase 5: sync across devices, HSK flashcards, revision reminders, AI planner and quiz

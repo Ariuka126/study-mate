@@ -514,6 +514,9 @@ button { cursor: pointer; }
 }
 .exam:active { transform: perspective(600px) translateZ(-18px); }
 .exam[aria-pressed="true"] .exam-name { color: var(--lamp); }
+.exam.is-deadline .lesson-rule {
+  background: repeating-linear-gradient(var(--lamp) 0 4px, transparent 4px 8px);
+}
 .exam-name { display: block; font-size: 16px; font-weight: 500; }
 .exam-date { display: block; font-size: 13px; color: var(--muted); }
 .exam-days { font-family: var(--serif); font-size: 26px; font-weight: 400; text-align: right; line-height: 1; }
@@ -753,3 +756,75 @@ button { cursor: pointer; }
   .stage { padding-top: 48px; }
   .journal-day { font-size: 120px; }
 }
+
+/* =====================================================================
+   Quick add (Homework screen)
+   ===================================================================== */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.quick {
+  margin: -6px 0 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--ink-raised);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 30px -22px rgba(0, 0, 0, 0.8);
+  transform-origin: 50% 0;
+  animation: quick-in 600ms var(--ease-spring) both;
+}
+.quick:focus-within { border-color: color-mix(in srgb, var(--lamp) 45%, var(--line)); }
+@keyframes quick-in {
+  from { opacity: 0; transform: perspective(800px) rotateX(-35deg); }
+  to   { opacity: 1; transform: none; }
+}
+.quick-row { display: flex; gap: 8px; }
+.quick-row > input {
+  flex: 1; min-width: 0;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--ink-sunk);
+  padding: 10px 14px;
+  font-size: 16px; /* 16px stops iPhone from zooming in */
+}
+.quick-row > input::placeholder { color: var(--faint); }
+.quick-row > input:focus-visible { outline: none; border-color: var(--lamp); }
+.quick-date {
+  position: relative;
+  width: 48px; height: 48px; flex: none;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--ink-sunk);
+  display: grid; place-items: center;
+  color: var(--muted);
+}
+.quick-date svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.quick-date input {   /* invisible, sits on top of the icon so a tap opens the iPhone date wheel */
+  position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%;
+  font-size: 16px; cursor: pointer;
+}
+.quick-date:focus-within { border-color: var(--lamp); color: var(--lamp); }
+.quick-subjects {
+  display: flex; gap: 8px;
+  overflow-x: auto;
+  margin: 10px -12px 0;
+  padding: 2px 12px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.quick-subjects::-webkit-scrollbar { display: none; }
+.quick-subjects .subject-pick { flex: none; }
+.subject-pick.is-guess { border-style: dashed; border-color: var(--c); }
+.quick-foot { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.quick-preview { flex: 1; margin: 0; font-size: 13px; color: var(--muted); }
+.quick-preview.is-ready { color: var(--paper); }
+.quick-add {
+  min-height: 44px; min-width: 72px;
+  border: 0; border-radius: 12px;
+  background: var(--lamp); color: var(--ink);
+  font-weight: 600; font-size: 15px;
+  transition: transform 220ms var(--ease-spring);
+}
+.quick-add:active { transform: perspective(300px) translateZ(-16px); }

@@ -368,8 +368,61 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Quick add: understand "tomorrow", "friday", "in 3 days" typed at the end
+  // ---------------------------------------------------------------------------
+  const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const SUBJECT_WORDS = [
+    [/\bphys/i, "phys"], [/\bchem/i, "chem"], [/\b(p1|pure)\b/i, "p1"], [/\b(s1|stat)/i, "s1"],
+    [/\b(cs|computer|pseudocode)\b/i, "cs"], [/\bscript\b|бичиг/i, "ms"], [/\bmongol/i, "mlang"],
+    [/\b(hsk|chinese|hanzi)\b/i, "hsk"], [/\benglish\b/i, "eng"], [/\bmaths?\b/i, "p1"],
+  ];
+
+  // Returns { title, due, said } where "said" is the date words we understood.
+  function readQuickText(text) {
+    let rest = text.trim();
+    let offset = null;
+    let said = "";
+    const today = startOfToday();
+    let m;
+
+    if ((m = rest.match(/\s*\b(today|tonight)$/i))) offset = 0;
+    else if ((m = rest.match(/\s*\b(tomorrow|tmrw|tmr)$/i))) offset = 1;
+    else if ((m = rest.match(/\s*\bin\s+(\d{1,2})\s+days?$/i))) offset = Number(m[1]);
+    else if ((m = rest.match(/\s*\b(?:next\s+)?(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/i))) {
+      const target = WEEKDAYS.indexOf(m[1].toLowerCase());
+      offset = (target - weekdayIndex(today) + 7) % 7 || 7;   // always the next one, never today
+    }
+    if (m) {
+      said = m[0].trim();
+      rest = rest.slice(0, rest.length - m[0].length).replace(/\s+(due|by|for|on)$/i, "").trim();
+    }
+    let due = null;
+    if (offset !== null) {
+      const d = new Date(today);
+      d.setDate(d.getDate() + offset);
+      due = toISODate(d);
+    }
+    return { title: rest, due: due, said: said };
+  }
+
+  function guessSubject(text) {
+    const hit = SUBJECT_WORDS.find(function (pair) { return pair[0].test(text); });
+    return hit ? hit[1] : null;
+  }
+
+  function friendlyDue(iso) {
+    const n = daysFromToday(iso);
+    const long = parseISODate(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    if (n === 0) return "due today";
+    if (n === 1) return "due tomorrow, " + long;
+    return "due " + long;
+  }
+
+  // ---------------------------------------------------------------------------
   // Screen: Homework
   // ---------------------------------------------------------------------------
+  let quickSubject = null;     // the subject chip you picked last
+
   function renderHomework(newId) {
     const groups = [
       { title: "Overdue",   test: function (n) { return n < 0; } },
@@ -390,75 +443,111 @@
         '<ul class="tasks">' + items.map(function (h) { return taskRow(h, h.id === newId); }).join("") + "</ul>";
     });
     if (!open.length) {
-      html += '<div class="empty"><p class="empty-lead">All done.</p><p>Tap the plus button to add new homework.</p></div>';
+      html += '<div class="empty"><p class="empty-lead">All done.</p><p>Type new homework in the box above.</p></div>';
     }
     if (done.length) {
       html += '<h2 class="section-title">Done<span class="count">' + done.length + "</span></h2>" +
         '<ul class="tasks">' + done.map(function (h) { return taskRow(h); }).join("") + "</ul>";
     }
 
+    const choices = ["phys", "chem", "p1", "s1", "cs", "ms", "mlang", "hsk", "eng"];
+    const chips = choices.map(function (id) {
+      const s = subject(id);
+      return '<button type="button" class="subject-pick" role="radio" aria-checked="' + (id === quickSubject) + '" data-subject="' + id + '" style="--c:' + s.colour + '">' +
+        '<span class="dot"></span>' + esc(s.name) + "</button>";
+    }).join("");
+
     app.innerHTML =
       '<div class="view">' +
         '<header class="view-head"><h1 class="view-title">Homework</h1><p class="view-sub">' + plural(open.length, "thing") + " to do.</p></header>" +
+        '<form class="quick" id="quick" novalidate>' +
+          '<label class="visually-hidden" for="quickText">New homework</label>' +
+          '<div class="quick-row">' +
+            '<input id="quickText" autocomplete="off" enterkeyhint="done" placeholder="Exercise 5B, friday">' +
+            '<span class="quick-date" title="Pick a date">' +
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>' +
+              '<input id="quickDate" type="date" aria-label="Pick a due date instead">' +
+            "</span>" +
+          "</div>" +
+          '<div class="quick-subjects" role="radiogroup" aria-label="Subject">' + chips + "</div>" +
+          '<div class="quick-foot">' +
+            '<p class="quick-preview" id="quickPreview" aria-live="polite"></p>' +
+            '<button class="quick-add" type="submit">Add</button>' +
+          "</div>" +
+        "</form>" +
         html +
-        '<button class="fab" id="addBtn" aria-label="Add homework"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>' +
       "</div>";
 
     wireChecks(app);
-    document.getElementById("addBtn").addEventListener("click", openAddSheet);
+    wireQuickAdd();
   }
 
-  function openAddSheet() {
-    const choices = ["phys", "chem", "p1", "s1", "cs", "ms", "mlang", "hsk", "eng"];
-    const tomorrow = startOfToday();
-    tomorrow.setDate(tomorrow.getDate() + 1);
+  function wireQuickAdd() {
+    const form = document.getElementById("quick");
+    const text = document.getElementById("quickText");
+    const dateInput = document.getElementById("quickDate");
+    const preview = document.getElementById("quickPreview");
+    let pickedDate = null;
 
-    openSheet(
-      '<h2 id="sheetTitle">Add homework</h2>' +
-      '<form id="addForm" novalidate>' +
-        '<div class="field"><label for="hwTitle">What to do</label>' +
-          '<input id="hwTitle" name="title" autocomplete="off" placeholder="For example: Exercise 5B, questions 1 to 6"></div>' +
-        '<fieldset class="field"><legend>Subject</legend><div class="subject-picks" role="radiogroup">' +
-          choices.map(function (id) {
-            const s = subject(id);
-            return '<button type="button" class="subject-pick" role="radio" aria-checked="false" data-subject="' + id + '" style="--c:' + s.colour + '">' +
-              '<span class="dot"></span>' + esc(s.name) + "</button>";
-          }).join("") +
-        "</div></fieldset>" +
-        '<div class="field"><label for="hwDue">Due</label><input id="hwDue" name="due" type="date" value="' + toISODate(tomorrow) + '"></div>' +
-        '<p class="field-error" id="formError" role="alert"></p>' +
-        '<button class="btn" type="submit">Add homework</button>' +
-        '<button class="btn quiet" type="button" data-close>Cancel</button>' +
-      "</form>"
-    );
+    function current() {
+      const read = readQuickText(text.value);
+      const subj = quickSubject || guessSubject(text.value);
+      const due = pickedDate || read.due || null;
+      return { title: read.title, subject: subj, due: due, said: read.said };
+    }
 
-    let chosen = null;
-    sheet.querySelectorAll(".subject-pick").forEach(function (b) {
+    function update() {
+      const c = current();
+      const dueText = c.due ? friendlyDue(c.due) : "due tomorrow unless you type a day";
+      if (!text.value.trim()) {
+        preview.textContent = "Type what's due, then a day like \u201Ctomorrow\u201D or \u201Cfriday\u201D.";
+        preview.classList.remove("is-ready");
+        return;
+      }
+      preview.textContent = (c.subject ? subject(c.subject).name : "Pick a subject") + ", " + dueText + ".";
+      preview.classList.toggle("is-ready", Boolean(c.subject && c.title));
+      app.querySelectorAll(".subject-pick").forEach(function (b) {
+        b.classList.toggle("is-guess", !quickSubject && b.dataset.subject === c.subject);
+      });
+    }
+
+    app.querySelectorAll(".subject-pick").forEach(function (b) {
       b.addEventListener("click", function () {
-        sheet.querySelectorAll(".subject-pick").forEach(function (o) { o.setAttribute("aria-checked", "false"); });
-        b.setAttribute("aria-checked", "true");
-        chosen = b.dataset.subject;
+        const on = b.getAttribute("aria-checked") !== "true";
+        app.querySelectorAll(".subject-pick").forEach(function (o) { o.setAttribute("aria-checked", "false"); });
+        b.setAttribute("aria-checked", String(on));
+        quickSubject = on ? b.dataset.subject : null;
+        update();
       });
     });
+    text.addEventListener("input", update);
+    dateInput.addEventListener("change", function () {
+      pickedDate = dateInput.value || null;
+      update();
+    });
 
-    document.getElementById("addForm").addEventListener("submit", function (e) {
+    form.addEventListener("submit", function (e) {
       e.preventDefault();
-      const title = document.getElementById("hwTitle").value.trim();
-      const due = document.getElementById("hwDue").value;
-      const err = document.getElementById("formError");
-      if (!title) { err.textContent = "Write what the homework is."; return; }
-      if (!chosen) { err.textContent = "Pick a subject."; return; }
-      if (!due) { err.textContent = "Pick a due date."; return; }
-
-      StudyData.addHomework({ title: title, subject: chosen, due: due }).then(function (created) {
+      const c = current();
+      if (!c.title) { preview.textContent = "Type what the homework is first."; text.focus(); return; }
+      if (!c.subject) { preview.textContent = "Pick a subject below."; return; }
+      let due = c.due;
+      if (!due) {
+        const t = startOfToday();
+        t.setDate(t.getDate() + 1);
+        due = toISODate(t);
+      }
+      StudyData.addHomework({ title: c.title, subject: c.subject, due: due }).then(function (created) {
         return StudyData.getHomework().then(function (list) {
           data.homework = list;
-          closeSheet();
           renderHomework(created.id);
-          toast("Homework added. Saving for good comes in Phase 2.");
+          app.firstElementChild.style.animation = "none";
+          toast("Added to " + subject(c.subject).name + ", " + friendlyDue(due) + ".");
         });
       });
     });
+
+    update();
   }
 
   // ---------------------------------------------------------------------------
@@ -479,43 +568,57 @@
     return html + "</div>";
   }
 
-  function renderExams() {
-    const upcoming = data.exams
-      .map(function (e) { return Object.assign({ days: daysFromToday(e.date) }, e); })
-      .filter(function (e) { return e.days >= 0; })
-      .sort(function (a, b) { return a.days - b.days; });
+  function countdownRow(e, featuredId) {
+    const isDeadline = e.kind === "deadline";
+    const colour = e.subject ? subject(e.subject).colour : (isDeadline ? "var(--lamp)" : "#8F877B");
+    return '<li><button class="exam' + (isDeadline ? " is-deadline" : "") + '" style="--c:' + colour + '" data-exam="' + esc(e.id) + '" aria-pressed="' + (e.id === featuredId) + '">' +
+      '<span class="lesson-rule"></span>' +
+      '<span><span class="exam-name">' + esc(e.name) + '</span><span class="exam-date">' + esc(longDate(e.date)) + "</span></span>" +
+      '<span class="exam-days">' + e.days + "<small>" + (e.days === 1 ? "day" : "days") + "</small></span>" +
+      "</button></li>";
+  }
 
-    if (!upcoming.length) {
-      app.innerHTML = '<div class="view"><header class="view-head"><h1 class="view-title">Exams</h1></header>' +
-        '<div class="empty"><p class="empty-lead">No exams coming up.</p><p>Exam dates you add will count down here.</p></div></div>';
+  function renderExams() {
+    function upcoming(list, kind) {
+      return list
+        .map(function (e) { return Object.assign({ days: daysFromToday(e.date), kind: kind }, e); })
+        .filter(function (e) { return e.days >= 0; })
+        .sort(function (a, b) { return a.days - b.days; });
+    }
+    const exams = upcoming(data.exams, "exam");
+    const deadlines = upcoming(data.deadlines, "deadline");
+    const everything = exams.concat(deadlines).sort(function (a, b) { return a.days - b.days; });
+
+    if (!everything.length) {
+      app.innerHTML = '<div class="view"><header class="view-head"><h1 class="view-title">Countdown</h1></header>' +
+        '<div class="empty"><p class="empty-lead">Nothing coming up.</p><p>Exams and deadlines you add will count down here.</p></div></div>';
       return;
     }
 
-    const featured = upcoming.find(function (e) { return e.id === featuredExamId; }) || upcoming[0];
+    const featured = everything.find(function (e) { return e.id === featuredExamId; }) || everything[0];
     featuredExamId = featured.id;
     const value = String(featured.days).padStart(2, "0");
-
-    const list = upcoming.map(function (e) {
-      const s = e.subject ? subject(e.subject) : { colour: "#8F877B" };
-      return '<li><button class="exam" style="--c:' + s.colour + '" data-exam="' + esc(e.id) + '" aria-pressed="' + (e.id === featured.id) + '">' +
-        '<span class="lesson-rule"></span>' +
-        "<span><span class=\"exam-name\">" + esc(e.name) + '</span><span class="exam-date">' + esc(longDate(e.date)) + "</span></span>" +
-        '<span class="exam-days">' + e.days + "<small>" + (e.days === 1 ? "day" : "days") + "</small></span>" +
-        "</button></li>";
-    }).join("");
+    let unit = featured.days === 1 ? "day until" : "days until";
+    if (featured.days === 0) unit = "It's today";
 
     app.innerHTML =
       '<div class="view">' +
-        '<header class="view-head"><h1 class="view-title">Exams</h1></header>' +
+        '<header class="view-head"><h1 class="view-title">Countdown</h1></header>' +
         '<section class="countdown" aria-live="polite">' +
           flapsHtml(value, lastFlapValue) +
-          '<p class="countdown-unit">' + (featured.days === 0 ? "It's today" : (featured.days === 1 ? "day until" : "days until")) + "</p>" +
+          '<p class="countdown-unit">' + unit + "</p>" +
           '<h2 class="countdown-name">' + esc(featured.name) + "</h2>" +
           '<p class="countdown-date">' + esc(longDate(featured.date)) + "</p>" +
         "</section>" +
-        '<h2 class="section-title">Coming up<span class="count">Tap one to count down to it</span></h2>' +
-        '<ul class="exam-list">' + list + "</ul>" +
-        '<p class="note">These are sample dates. Send me your real exam dates and I will put them in.</p>' +
+        (deadlines.length
+          ? '<h2 class="section-title">Scholarship plan<span class="count">' + plural(deadlines.length, "deadline") + "</span></h2>" +
+            '<ul class="exam-list">' + deadlines.map(function (e) { return countdownRow(e, featured.id); }).join("") + "</ul>"
+          : "") +
+        (exams.length
+          ? '<h2 class="section-title">Exams<span class="count">' + plural(exams.length, "exam") + "</span></h2>" +
+            '<ul class="exam-list">' + exams.map(function (e) { return countdownRow(e, featured.id); }).join("") + "</ul>"
+          : "") +
+        '<p class="note">Tap any row to count down to it. All dates here are samples until you know the real ones.</p>' +
       "</div>";
 
     lastFlapValue = value;
@@ -622,10 +725,11 @@
     StudyData.getHomework(),
     StudyData.getExams(),
     StudyData.getAfterSchool(),
+    StudyData.getDeadlines(),
   ]).then(function (r) {
     const subjects = {};
     r[0].forEach(function (s) { subjects[s.id] = s; });
-    data = { subjects: subjects, periods: r[1], timetable: r[2], homework: r[3], exams: r[4], afterSchool: r[5] };
+    data = { subjects: subjects, periods: r[1], timetable: r[2], homework: r[3], exams: r[4], afterSchool: r[5], deadlines: r[6] };
     show();
   }).catch(function (err) {
     console.error(err);
