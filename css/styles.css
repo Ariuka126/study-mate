@@ -270,6 +270,8 @@ button { cursor: pointer; }
   box-shadow: 0 0 12px var(--lamp);
 }
 .now-tag {
+  font-family: var(--sans);
+  font-style: normal;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink);
@@ -285,6 +287,19 @@ button { cursor: pointer; }
   margin-top: 8px;
   border-radius: 2px;
   background: linear-gradient(var(--lamp), var(--lamp)) 0 0 / var(--p, 0%) 100% no-repeat, var(--line);
+}
+
+.lesson.is-after .lesson-rule {
+  background: repeating-linear-gradient(var(--muted) 0 4px, transparent 4px 8px);
+}
+.lesson.is-after .lesson-name { font-family: var(--serif); font-style: italic; font-weight: 400; }
+.after-note {
+  margin: 10px 0 0 42px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--muted);
 }
 
 .gap-row {

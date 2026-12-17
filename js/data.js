@@ -63,8 +63,8 @@
   // green = Chemistry (ChLab), blue = Physics group 1 (GR1 lab),
   // beige = Maths, purple = Chinese. null means a free period.
   const rooms = {
-    phys: "GR1 lab", chem: "ChLab", math: "Room 404", cs: "B12",
-    ms: "Room 401", mlang: "Room 401", hsk: "Room 403", eng: "Room 403",
+    phys: "GR1 lab", chem: "ChLab", math: "Room 401", cs: "B12",
+    ms: "Room 401", mlang: "Room 401", hsk: "Room 401", eng: "Room 403",
     lit: "Room 401", soc: "Room 401", pe: "Gym",
   };
   const week = [
@@ -74,6 +74,10 @@
     ["math", "math", "chem", "chem", "cs",   "cs",   "phys", "phys", "mlang", "mlang"], // Thursday
     ["math", "math", "cs",   "cs",   "eng",  "eng",  "phys", "phys", "hsk",   "hsk"  ], // Friday
   ];
+
+  // ---- After school ---------------------------------------------------------
+  // Every school day after the last lesson you finish homework in the library.
+  const afterSchool = { start: "16:30", place: "Library", label: "Homework time" };
 
   // ---- Homework -------------------------------------------------------------
   // dueIn: days from today (0 = today, 1 = tomorrow, -1 = yesterday).
@@ -149,6 +153,8 @@
         });
       }));
     },
+
+    getAfterSchool: function () { return answer(afterSchool); },
 
     getHomework: function () { return answer(homework); },
 

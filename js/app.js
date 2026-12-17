@@ -159,7 +159,7 @@
     const left = blocks.filter(function (b) { return minutes(b.end) > now; }).length;
     let summary;
     if (!isSchoolDay) summary = "No school today.";
-    else if (left === 0) summary = "School is done for today.";
+    else if (left === 0) summary = "Classes are done for today.";
     else summary = "<strong>" + plural(left, "lesson") + "</strong> still to go.";
     summary += " <strong>" + plural(due.length, "thing") + "</strong> due by tomorrow.";
 
@@ -194,6 +194,15 @@
             (s.script ? '<span class="lesson-script" lang="mn-Mong">' + s.script + "</span>" : "<span></span>") +
           "</button></li>";
       });
+      const a = data.afterSchool;
+      const aNow = now >= minutes(a.start) && now < minutes(a.start) + 120;
+      lessonsHtml +=
+        '<li><div class="lesson is-after' + (aNow ? " is-now" : "") + '">' +
+          '<span class="lesson-time"><b>' + a.start + "</b>after school</span>" +
+          '<span class="lesson-rule"></span>' +
+          '<span><span class="lesson-name">' + esc(a.label) + (aNow ? '<span class="now-tag">Now</span>' : "") + "</span><br>" +
+          '<span class="lesson-meta">' + esc(a.place) + "</span></span><span></span>" +
+        "</div></li>";
       lessonsHtml += "</ul>";
     }
 
@@ -315,6 +324,7 @@
       '<div class="view">' +
         '<header class="view-head"><h1 class="view-title">Timetable</h1><p class="view-sub">Class 11C, the same every week. Tap a lesson for details.</p></header>' +
         '<div class="week-wrap">' + html + "</div>" +
+        '<p class="after-note">From ' + data.afterSchool.start + ": " + esc(data.afterSchool.label.toLowerCase()) + " in the " + esc(data.afterSchool.place.toLowerCase()) + ".</p>" +
         '<ul class="legend">' + legend + "</ul>" +
       "</div>";
 
@@ -611,10 +621,11 @@
     StudyData.getTimetable(),
     StudyData.getHomework(),
     StudyData.getExams(),
+    StudyData.getAfterSchool(),
   ]).then(function (r) {
     const subjects = {};
     r[0].forEach(function (s) { subjects[s.id] = s; });
-    data = { subjects: subjects, periods: r[1], timetable: r[2], homework: r[3], exams: r[4] };
+    data = { subjects: subjects, periods: r[1], timetable: r[2], homework: r[3], exams: r[4], afterSchool: r[5] };
     show();
   }).catch(function (err) {
     console.error(err);
