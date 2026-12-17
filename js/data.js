@@ -24,21 +24,21 @@
   // Your chosen AS subjects get a colour; whole-class lessons stay neutral.
   // script: the name in traditional Mongolian script (shown vertically).
   const subjects = [
-    { id: "phys", name: "Physics",            short: "Phy",  colour: "#7E9CC4" },
-    { id: "chem", name: "Chemistry",          short: "Chem", colour: "#8AB394" },
-    { id: "math", name: "Maths",              short: "Math", colour: "#C7A3CF" },
-    { id: "p1",   name: "Pure Maths 1",       short: "P1",   colour: "#C7A3CF" },
-    { id: "s1",   name: "Statistics 1",       short: "S1",   colour: "#CF92B0" },
-    { id: "cs",   name: "Computer Science",   short: "CS",   colour: "#79B5B0" },
-    { id: "gp",   name: "Global Perspectives",short: "GP",   colour: "#BFA27E" },
-    { id: "ms",   name: "Mongolian script",   short: "Script", colour: "#A9B46B",
+    { id: "phys", name: "Physics",            short: "Phy",  colour: "#93C5FD" },
+    { id: "chem", name: "Chemistry",          short: "Chem", colour: "#86EFAC" },
+    { id: "math", name: "Maths",              short: "Math", colour: "#F9A8D4" },
+    { id: "p1",   name: "Pure Maths 1",       short: "P1",   colour: "#F9A8D4" },
+    { id: "s1",   name: "Statistics 1",       short: "S1",   colour: "#F0ABFC" },
+    { id: "cs",   name: "Computer Science",   short: "CS",   colour: "#67E8F9" },
+    { id: "gp",   name: "Global Perspectives",short: "GP",   colour: "#FDE68A" },
+    { id: "ms",   name: "Mongolian script",   short: "Script", colour: "#C4B5FD",
       script: "\u182E\u1823\u1829\u182D\u1823\u182F \u182A\u1822\u1834\u1822\u182D" },
-    { id: "mlang",name: "Mongolian language", short: "Mon",  colour: "#A9B46B" },
-    { id: "hsk",  name: "Chinese",            short: "Chi",  colour: "#E08A7E" },
-    { id: "eng",  name: "English",            short: "Eng",  colour: "#8F877B" },
-    { id: "lit",  name: "Literature",         short: "Lit",  colour: "#8F877B" },
-    { id: "soc",  name: "Social studies",     short: "Soc",  colour: "#8F877B" },
-    { id: "pe",   name: "PE",                 short: "PE",   colour: "#8F877B" },
+    { id: "mlang",name: "Mongolian language", short: "Mon",  colour: "#C4B5FD" },
+    { id: "hsk",  name: "Chinese",            short: "Chi",  colour: "#FCA5A5" },
+    { id: "eng",  name: "English",            short: "Eng",  colour: "#A5ADCB" },
+    { id: "lit",  name: "Literature",         short: "Lit",  colour: "#A5ADCB" },
+    { id: "soc",  name: "Social studies",     short: "Soc",  colour: "#A5ADCB" },
+    { id: "pe",   name: "PE",                 short: "PE",   colour: "#A5ADCB" },
   ];
 
   // ---- The school day -------------------------------------------------------

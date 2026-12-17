@@ -71,7 +71,7 @@
     return "Due " + parseISODate(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   }
   function subject(id) {
-    return data.subjects[id] || { id: id, name: "General", short: "", colour: "#8F877B" };
+    return data.subjects[id] || { id: id, name: "General", short: "", colour: "#A5ADCB" };
   }
   function plural(n, word) {
     return n + " " + word + (n === 1 ? "" : "s");
@@ -570,7 +570,7 @@
 
   function countdownRow(e, featuredId) {
     const isDeadline = e.kind === "deadline";
-    const colour = e.subject ? subject(e.subject).colour : (isDeadline ? "var(--lamp)" : "#8F877B");
+    const colour = e.subject ? subject(e.subject).colour : (isDeadline ? "var(--lamp)" : "#A5ADCB");
     return '<li><button class="exam' + (isDeadline ? " is-deadline" : "") + '" style="--c:' + colour + '" data-exam="' + esc(e.id) + '" aria-pressed="' + (e.id === featuredId) + '">' +
       '<span class="lesson-rule"></span>' +
       '<span><span class="exam-name">' + esc(e.name) + '</span><span class="exam-date">' + esc(longDate(e.date)) + "</span></span>" +

@@ -10,7 +10,7 @@ Plain HTML, CSS and JavaScript. No frameworks and no build step.
 | File | What it is |
 | --- | --- |
 | `index.html` | The page itself, plus the lines that let the iPhone install it full-screen. |
-| `css/styles.css` | All colours, fonts, spacing and animations ("Night journal" look). |
+| `css/styles.css` | All colours, fonts, spacing and animations ("Aurora glass" look). |
 | `js/data.js` | **The only file that holds or fetches data.** Swap this later for a synced database. |
 | `js/app.js` | Draws each screen and reacts to taps. Always asks `data.js` for data. |
 | `manifest.webmanifest` | Tells phones the app's name, colours and icon. |

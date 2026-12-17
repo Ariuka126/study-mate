@@ -1,22 +1,18 @@
 /* =====================================================================
-   Study Mate — "Night journal"
-   A warm, dark study journal lit by one amber desk lamp.
+   Study Mate — "Aurora glass"
+   A night sky with slow-moving teal, violet and pink light,
+   seen through frosted glass panels.
    ===================================================================== */
 
 /* ---- Fonts (stored in the fonts folder, so they work offline) ---- */
 @font-face {
-  font-family: "Newsreader";
-  src: url("../fonts/newsreader-latin.woff2") format("woff2");
-  font-weight: 200 800; font-style: normal; font-display: swap;
+  font-family: "Space Grotesk";
+  src: url("../fonts/space-grotesk-latin.woff2") format("woff2");
+  font-weight: 300 700; font-style: normal; font-display: swap;
 }
 @font-face {
-  font-family: "Newsreader";
-  src: url("../fonts/newsreader-italic-latin.woff2") format("woff2");
-  font-weight: 200 800; font-style: italic; font-display: swap;
-}
-@font-face {
-  font-family: "Hanken Grotesk";
-  src: url("../fonts/hanken-grotesk-latin.woff2") format("woff2");
+  font-family: "Inter";
+  src: url("../fonts/inter-latin.woff2") format("woff2");
   font-weight: 100 900; font-style: normal; font-display: swap;
 }
 @font-face {
@@ -27,21 +23,26 @@
 
 /* ---- Design tokens: change a colour here and it changes everywhere ---- */
 :root {
-  --ink: #1B1915;          /* page background, warm near-black */
-  --ink-raised: #25221D;   /* raised surfaces: page card, sheet */
-  --ink-sunk: #15130F;     /* recessed: input fields */
-  --line: #38332B;         /* hairlines */
-  --paper: #EDE6D8;        /* main text */
-  --muted: #A39A8C;        /* secondary text */
-  --faint: #6F685D;        /* decoration only */
-  --lamp: #E6AE4F;         /* the one accent: amber lamplight */
-  --lamp-glow: rgba(230, 174, 79, 0.16);
+  --ink: #0B1026;                      /* the night sky behind everything */
+  --ink-raised: rgba(21, 27, 58, 0.88); /* solid-ish panels: the slide-up sheet */
+  --ink-sunk: rgba(5, 8, 22, 0.55);    /* recessed: input fields */
+  --glass: rgba(255, 255, 255, 0.07);  /* frosted glass panels */
+  --glass-line: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.12);   /* hairlines */
+  --paper: #F4F6FF;                    /* main text */
+  --muted: #B7BEDD;                    /* secondary text */
+  --faint: #7C84A8;                    /* decoration only */
+  --lamp: #5EEAD4;                     /* the one accent: aurora teal */
+  --lamp-glow: rgba(94, 234, 212, 0.28);
+  --warn: #FDA4AF;                     /* late homework */
+  --violet: #A855F7;
+  --pink: #F472B6;
 
-  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
-  --sans: "Hanken Grotesk", -apple-system, "Helvetica Neue", sans-serif;
+  --serif: "Space Grotesk", -apple-system, "Helvetica Neue", sans-serif;  /* headings */
+  --sans: "Inter", -apple-system, "Helvetica Neue", sans-serif;           /* everything else */
   --script: "Mongol Script", "Noto Sans Mongolian", "Mongolian Baiti", serif;
 
-  --gutter: 22px;
+  --gutter: 20px;
   --tabbar-h: 58px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -57,10 +58,7 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   min-height: 100dvh;
-  background:
-    radial-gradient(120% 60% at 85% -10%, rgba(230, 174, 79, 0.10), transparent 60%),
-    var(--ink);
-  background-attachment: fixed;
+  background: var(--ink);
   color: var(--paper);
   font-family: var(--sans);
   font-size: 15px;
@@ -68,6 +66,26 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+}
+
+/* The aurora: three soft lights that drift slowly behind the glass */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 30% at 15% 10%, rgba(45, 212, 191, 0.50), transparent 70%),
+    radial-gradient(38% 30% at 90% 25%, rgba(168, 85, 247, 0.50), transparent 70%),
+    radial-gradient(45% 30% at 50% 95%, rgba(244, 114, 182, 0.30), transparent 70%);
+  filter: blur(10px);
+  animation: aurora 26s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50%  { transform: translate3d(4%, 3%, 0) rotate(6deg) scale(1.08); }
+  100% { transform: translate3d(-4%, 1%, 0) rotate(-4deg) scale(1.02); }
 }
 
 a { color: inherit; }
@@ -126,7 +144,7 @@ button { cursor: pointer; }
 
 .section-title {
   font-family: var(--serif);
-  font-style: italic;
+  
   font-weight: 400;
   font-size: 21px;
   color: var(--paper);
@@ -189,7 +207,7 @@ button { cursor: pointer; }
 
 .journal-weekday {
   font-family: var(--serif);
-  font-style: italic;
+  
   font-size: 21px;
   color: var(--muted);
   margin: 0;
@@ -292,19 +310,19 @@ button { cursor: pointer; }
 .lesson.is-after .lesson-rule {
   background: repeating-linear-gradient(var(--muted) 0 4px, transparent 4px 8px);
 }
-.lesson.is-after .lesson-name { font-family: var(--serif); font-style: italic; font-weight: 400; }
+.lesson.is-after .lesson-name { font-family: var(--serif);  font-weight: 400; }
 .after-note {
   margin: 10px 0 0 42px;
   padding-top: 8px;
   border-top: 1px dashed var(--line);
   font-family: var(--serif);
-  font-style: italic;
+  
   color: var(--muted);
 }
 
 .gap-row {
   font-family: var(--serif);
-  font-style: italic;
+  
   color: var(--faint);
   font-size: 15px;
   padding: 10px 0 10px 68px;
@@ -398,7 +416,7 @@ button { cursor: pointer; }
 .week-lunch {
   grid-column: 2 / -1;
   font-family: var(--serif);
-  font-style: italic;
+  
   font-size: 14px;
   color: var(--faint);
   text-align: center;
@@ -493,7 +511,7 @@ button { cursor: pointer; }
   to   { transform: rotateX(-180deg); visibility: hidden; }
 }
 
-.countdown-unit { font-family: var(--serif); font-style: italic; font-size: 21px; color: var(--muted); margin: 0; }
+.countdown-unit { font-family: var(--serif);  font-size: 21px; color: var(--muted); margin: 0; }
 .countdown-name { font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1.15; margin: 2px 0 4px; }
 .countdown-date { color: var(--muted); margin: 0; }
 
@@ -828,3 +846,122 @@ button { cursor: pointer; }
   transition: transform 220ms var(--ease-spring);
 }
 .quick-add:active { transform: perspective(300px) translateZ(-16px); }
+
+
+/* =====================================================================
+   Aurora glass: surfaces
+   (these come last, so they win over the shapes defined above)
+   ===================================================================== */
+.view-title { font-weight: 700; letter-spacing: -0.02em; }
+.section-title { font-weight: 700; font-size: 17px; margin-top: 28px; }
+.section-link { color: var(--lamp); }
+
+.journal {
+  background:
+    radial-gradient(180px 140px at var(--mx) var(--my), rgba(255, 255, 255, 0.14), transparent 70%),
+    var(--glass);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.journal::after {           /* a glowing orb that floats above the card in 3D */
+  top: 18px; right: 20px;
+  width: 54px; height: 54px;
+  clip-path: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #CFFFF6, var(--lamp) 40%, var(--violet) 100%);
+  box-shadow: 0 0 30px var(--lamp-glow), 0 0 60px rgba(168, 85, 247, 0.35);
+  transform: translateZ(50px);
+  animation: orb 6s ease-in-out infinite alternate;
+}
+@keyframes orb { to { transform: translateZ(50px) translateY(-6px) scale(1.06); } }
+.journal-weekday { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--lamp); }
+.journal-day { font-weight: 700; letter-spacing: -0.05em; }
+.journal-month { font-weight: 500; }
+
+/* Lesson and exam rows become frosted glass pills */
+.lesson, .exam {
+  background: var(--glass);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  min-height: 60px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.lesson { grid-template-columns: 48px 4px 1fr auto; column-gap: 12px; }
+.lesson-rule { border-radius: 4px; }
+.lesson.is-now {
+  background: rgba(94, 234, 212, 0.14);
+  border-color: rgba(94, 234, 212, 0.6);
+  box-shadow: 0 0 24px -6px var(--lamp-glow);
+}
+.lesson.is-now .lesson-rule { box-shadow: 0 0 12px var(--lamp); }
+.now-tag { background: var(--lamp); color: var(--ink); }
+.lesson-progress { background: linear-gradient(90deg, var(--lamp), var(--violet)) 0 0 / var(--p, 0%) 100% no-repeat, rgba(255, 255, 255, 0.12); }
+.lesson.is-after { background: rgba(168, 85, 247, 0.10); border-style: dashed; border-color: rgba(168, 85, 247, 0.45); }
+.lesson.is-after .lesson-rule { background: repeating-linear-gradient(var(--violet) 0 4px, transparent 4px 8px); }
+.lesson.is-after .lesson-name { font-family: var(--serif); font-weight: 600; }
+.gap-row { border: 0; padding: 2px 0 8px 62px; font-family: var(--sans); font-size: 13px; color: var(--faint); }
+
+.exam .lesson-rule { align-self: stretch; }
+.exam.is-deadline { background: rgba(168, 85, 247, 0.08); }
+.exam.is-deadline .lesson-rule { background: repeating-linear-gradient(var(--violet) 0 4px, transparent 4px 8px); }
+.exam-days { font-family: var(--serif); font-weight: 600; }
+
+.task-due.is-late { color: var(--warn); }
+.check-back { background: linear-gradient(135deg, var(--lamp), var(--violet)); }
+.empty { border-bottom: 0; }
+
+/* Timetable cells glow in their subject colour */
+.cell {
+  background: color-mix(in srgb, var(--c) 18%, rgba(255, 255, 255, 0.03));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.cell.is-today-col { background: color-mix(in srgb, var(--c) 30%, rgba(255, 255, 255, 0.05)); }
+.cell.is-now { box-shadow: inset 0 0 0 1.5px var(--lamp), 0 0 22px var(--lamp-glow); }
+.cell:active, .cell.is-lifted { box-shadow: inset 0 0 0 1px var(--c), 0 18px 30px -10px rgba(0, 0, 0, 0.8), 0 0 24px -4px var(--c); }
+.cell.is-free { box-shadow: inset 0 0 0 1px var(--line); }
+.week-lunch, .after-note { font-family: var(--sans); font-size: 13px; color: var(--faint); border-color: var(--line); }
+
+/* Countdown flaps: glass tiles */
+.flap { font-weight: 600; color: var(--paper); text-shadow: 0 0 24px rgba(94, 234, 212, 0.35); }
+.flap-half { background: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.09)); border: 1px solid rgba(255, 255, 255, 0.14); border-bottom: 0; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.flap-bottom { background: linear-gradient(rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03)); border: 1px solid rgba(255, 255, 255, 0.10); border-top: 0; }
+.flap-turn { background: linear-gradient(#2A3160, #1F2550); }
+.flap::after { background: rgba(5, 8, 22, 0.7); }
+.countdown-unit { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--lamp); }
+.countdown-name { font-weight: 700; }
+
+/* Timer orbit */
+.orbit-ring { border-color: rgba(94, 234, 212, 0.35); box-shadow: 0 0 30px -10px var(--lamp-glow); }
+.orbit-ring.two { border-color: rgba(168, 85, 247, 0.35); }
+.orbit-ring.two::before { background: var(--violet); box-shadow: 0 0 14px var(--violet); }
+.orbit-time { font-weight: 500; color: var(--muted); }
+.timer-empty .empty-lead { font-weight: 700; }
+
+/* Sheet, quick add, buttons, tab bar */
+.sheet { background: var(--ink-raised); border-color: var(--glass-line); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+.sheet h2 { font-weight: 700; }
+.quick { background: var(--glass); border-color: var(--glass-line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.quick:focus-within { border-color: rgba(94, 234, 212, 0.55); box-shadow: 0 0 30px -10px var(--lamp-glow); }
+.quick-add, .btn { background: linear-gradient(135deg, var(--lamp), #8B9CFF); color: var(--ink); }
+.btn.quiet { background: none; color: var(--paper); }
+.subject-pick { background: rgba(255, 255, 255, 0.05); }
+.toast { background: rgba(244, 246, 255, 0.95); }
+
+.tabbar {
+  background: rgba(11, 16, 38, 0.6);
+  border-top: 1px solid var(--glass-line);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+.tabbar a[aria-current="page"]::before { background: linear-gradient(90deg, var(--lamp), var(--violet)); box-shadow: 0 0 12px var(--lamp); }
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, .journal::after { animation: none !important; }
+}
