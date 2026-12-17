@@ -792,65 +792,186 @@
   function countdownRow(e, featuredId) {
     const isDeadline = e.kind === "deadline";
     const colour = e.subject ? subject(e.subject).colour : (isDeadline ? "var(--lamp)" : "#A5ADCB");
-    return '<li><button class="exam' + (isDeadline ? " is-deadline" : "") + '" style="--c:' + colour + '" data-exam="' + esc(e.id) + '" aria-pressed="' + (e.id === featuredId) + '">' +
+    const daysText = e.days < 0
+      ? (-e.days) + "<small>" + (e.days === -1 ? "day ago" : "days ago") + "</small>"
+      : e.days + "<small>" + (e.days === 1 ? "day" : "days") + "</small>";
+    return '<li><button class="exam' + (isDeadline ? " is-deadline" : "") + (e.days < 0 ? " is-past" : "") + '" style="--c:' + colour + '" data-exam="' + esc(e.id) + '" aria-pressed="' + (e.id === featuredId) + '">' +
       '<span class="lesson-rule"></span>' +
-      '<span><span class="exam-name">' + esc(e.name) + '</span><span class="exam-date">' + esc(longDate(e.date)) + "</span></span>" +
-      '<span class="exam-days">' + e.days + "<small>" + (e.days === 1 ? "day" : "days") + "</small></span>" +
+      '<span><span class="exam-name">' + esc(e.name) + (e.sample ? '<span class="sample-tag">sample</span>' : "") + "</span>" +
+        '<span class="exam-date">' + esc(longDate(e.date)) + "</span></span>" +
+      '<span class="exam-days">' + daysText + "</span>" +
       "</button></li>";
   }
 
-  function renderExams() {
-    function upcoming(list, kind) {
-      return list
-        .map(function (e) { return Object.assign({ days: daysFromToday(e.date), kind: kind }, e); })
-        .filter(function (e) { return e.days >= 0; })
-        .sort(function (a, b) { return a.days - b.days; });
+  // Every exam and deadline with "days" (days left, negative if passed) and "kind".
+  function allDates() {
+    function tag(list, kind) {
+      return list.map(function (e) { return Object.assign({ days: daysFromToday(e.date), kind: kind }, e); });
     }
-    const exams = upcoming(data.exams, "exam");
-    const deadlines = upcoming(data.deadlines, "deadline");
-    const everything = exams.concat(deadlines).sort(function (a, b) { return a.days - b.days; });
+    return tag(data.exams, "exam").concat(tag(data.deadlines, "deadline"))
+      .sort(function (a, b) { return a.days - b.days; });
+  }
 
-    if (!everything.length) {
-      app.innerHTML = '<div class="view"><header class="view-head"><h1 class="view-title">Countdown</h1></header>' +
-        '<div class="empty"><p class="empty-lead">Nothing coming up.</p><p>Exams and deadlines you add will count down here.</p></div></div>';
+  function renderExams() {
+    const all = allDates();
+    const coming = all.filter(function (e) { return e.days >= 0; });
+    const exams = coming.filter(function (e) { return e.kind === "exam"; });
+    const deadlines = coming.filter(function (e) { return e.kind === "deadline"; });
+    const past = all.filter(function (e) { return e.days < 0; }).reverse();
+    const head =
+      '<header class="view-head has-action"><h1 class="view-title">Countdown</h1>' +
+        '<p class="view-sub">Your exams and scholarship deadlines.</p>' +
+        '<button class="head-btn" id="addDate" type="button">Add</button></header>';
+
+    if (!coming.length) {
+      app.innerHTML = '<div class="view">' + head +
+        '<div class="empty"><p class="empty-lead">' + (all.length ? "Nothing coming up." : "No exams or deadlines yet.") + "</p>" +
+        "<p>Tap <b>Add</b> to start a countdown to an exam, the HSKK result, CSCA registration or a university application window.</p></div>" +
+        (past.length ? pastHtml(past) : "") +
+        "</div>";
+      wireCountdown();
       return;
     }
 
-    const featured = everything.find(function (e) { return e.id === featuredExamId; }) || everything[0];
+    const featured = coming.find(function (e) { return e.id === featuredExamId; }) || coming[0];
     featuredExamId = featured.id;
     const value = String(featured.days).padStart(2, "0");
     let unit = featured.days === 1 ? "day until" : "days until";
     if (featured.days === 0) unit = "It's today";
+    const anySample = all.some(function (e) { return e.sample; });
 
     app.innerHTML =
-      '<div class="view">' +
-        '<header class="view-head"><h1 class="view-title">Countdown</h1></header>' +
+      '<div class="view">' + head +
         '<section class="countdown" aria-live="polite">' +
           flapsHtml(value, lastFlapValue) +
           '<p class="countdown-unit">' + unit + "</p>" +
           '<h2 class="countdown-name">' + esc(featured.name) + "</h2>" +
-          '<p class="countdown-date">' + esc(longDate(featured.date)) + "</p>" +
+          '<p class="countdown-date">' + esc(longDate(featured.date)) + (featured.sample ? ' <span class="sample-tag">sample date</span>' : "") + "</p>" +
+          '<button class="link-btn" id="editFeatured" type="button">Edit this date</button>' +
         "</section>" +
+        '<h2 class="section-title">Scholarship plan<span class="count">' + plural(deadlines.length, "deadline") + "</span></h2>" +
         (deadlines.length
-          ? '<h2 class="section-title">Scholarship plan<span class="count">' + plural(deadlines.length, "deadline") + "</span></h2>" +
-            '<ul class="exam-list">' + deadlines.map(function (e) { return countdownRow(e, featured.id); }).join("") + "</ul>"
-          : "") +
+          ? '<ul class="exam-list">' + deadlines.map(function (e) { return countdownRow(e, featured.id); }).join("") + "</ul>"
+          : '<div class="empty"><p>No deadlines coming up. Add the HSKK result, CSCA registration and application windows.</p></div>') +
+        '<h2 class="section-title">Exams<span class="count">' + plural(exams.length, "exam") + "</span></h2>" +
         (exams.length
-          ? '<h2 class="section-title">Exams<span class="count">' + plural(exams.length, "exam") + "</span></h2>" +
-            '<ul class="exam-list">' + exams.map(function (e) { return countdownRow(e, featured.id); }).join("") + "</ul>"
-          : "") +
-        '<p class="note">Tap any row to count down to it. All dates here are samples until you know the real ones.</p>' +
+          ? '<ul class="exam-list">' + exams.map(function (e) { return countdownRow(e, featured.id); }).join("") + "</ul>"
+          : '<div class="empty"><p>No exams coming up. Tap Add when you know your dates.</p></div>') +
+        (past.length ? pastHtml(past) : "") +
+        '<p class="note">Tap a row to count down to it, then \u201CEdit this date\u201D to change it.' +
+          (anySample ? " Dates marked \u201Csample\u201D are guesses until you change them." : "") + "</p>" +
       "</div>";
 
     lastFlapValue = value;
+    wireCountdown();
+    document.getElementById("editFeatured").addEventListener("click", function () { openDateSheet(featured); });
+  }
 
+  function pastHtml(past) {
+    return '<details class="past"><summary>Already passed<span class="count">' + past.length + "</span></summary>" +
+      '<ul class="exam-list">' + past.map(function (e) { return countdownRow(e, null); }).join("") + "</ul></details>";
+  }
+
+  function wireCountdown() {
+    document.getElementById("addDate").addEventListener("click", function () { openDateSheet(null); });
     app.querySelectorAll("[data-exam]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        if (btn.dataset.exam === featuredExamId) return;
-        featuredExamId = btn.dataset.exam;
+        const item = allDates().find(function (e) { return e.id === btn.dataset.exam; });
+        if (!item) return;
+        if (item.days < 0) { openDateSheet(item); return; }      // passed: just edit or delete it
+        if (item.id === featuredExamId) { openDateSheet(item); return; }
+        featuredExamId = item.id;
         renderExams();
         app.firstElementChild.style.animation = "none";   // keep the page still; only the flaps move
         window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+      });
+    });
+  }
+
+  // Add or edit an exam or a deadline. item is null when adding.
+  function openDateSheet(item) {
+    let kind = item ? item.kind : "deadline";
+    let chosen = item ? item.subject || null : null;
+    openSheet(
+      '<h2 id="sheetTitle">' + (item ? "Edit date" : "Add a date") + "</h2>" +
+      '<form id="dateForm" novalidate>' +
+        '<div class="kind-tabs" role="radiogroup" aria-label="Kind">' +
+          '<button type="button" class="day-tab" role="radio" data-kind="exam">Exam</button>' +
+          '<button type="button" class="day-tab" role="radio" data-kind="deadline">Deadline</button>' +
+        "</div>" +
+        '<div class="field"><label for="dName">Name</label><input id="dName" autocomplete="off" value="' + esc(item ? item.name : "") + '" placeholder="e.g. CSCA registration closes"></div>' +
+        '<div class="field"><label for="dDate">Date</label><input id="dDate" type="date" value="' + esc(item ? item.date : "") + '"></div>' +
+        '<fieldset class="field" id="dSubjectField"><legend>Subject (optional)</legend><div class="subject-picks" role="radiogroup" aria-label="Subject">' +
+          subjectChips(chosen, null) + "</div></fieldset>" +
+        '<p class="field-error" id="dError" role="alert"></p>' +
+        '<button class="btn" type="submit">' + (item ? "Save" : "Add") + "</button>" +
+      "</form>" +
+      (item ? '<button class="btn quiet danger" type="button" id="dDelete">Delete</button>' : "") +
+      '<button class="btn quiet" type="button" data-close>Cancel</button>'
+    );
+
+    function showKind() {
+      sheet.querySelectorAll("[data-kind]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.kind === kind)); b.setAttribute("aria-selected", String(b.dataset.kind === kind)); });
+      document.getElementById("dSubjectField").hidden = kind !== "exam";
+      document.getElementById("dName").placeholder = kind === "exam" ? "e.g. Physics, Paper 2" : "e.g. CSCA registration closes";
+    }
+    sheet.querySelectorAll("[data-kind]").forEach(function (b) {
+      b.addEventListener("click", function () { kind = b.dataset.kind; showKind(); });
+    });
+    sheet.querySelectorAll(".subject-pick").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const on = b.getAttribute("aria-checked") !== "true";
+        sheet.querySelectorAll(".subject-pick").forEach(function (o) { o.setAttribute("aria-checked", "false"); });
+        b.setAttribute("aria-checked", String(on));
+        chosen = on ? b.dataset.subject : null;
+      });
+    });
+    showKind();
+
+    function done(message, featureId) {
+      Promise.all([StudyData.getExams(), StudyData.getDeadlines()]).then(function (r) {
+        data.exams = r[0]; data.deadlines = r[1];
+        if (featureId !== undefined) featuredExamId = featureId;
+        closeSheet();
+        renderExams();
+        app.firstElementChild.style.animation = "none";
+        toast(message);
+      });
+    }
+
+    document.getElementById("dateForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const name = document.getElementById("dName").value.trim();
+      const date = document.getElementById("dDate").value;
+      const err = document.getElementById("dError");
+      if (!name) { err.textContent = "Give it a name."; return; }
+      if (!date) { err.textContent = "Pick a date."; return; }
+      const fields = { name: name, date: date, subject: kind === "exam" ? chosen : null, sample: false };
+      const add = kind === "exam" ? StudyData.addExam : StudyData.addDeadline;
+      let job;
+      if (!item) {
+        job = add(fields);
+      } else if (item.kind === kind) {
+        job = (kind === "exam" ? StudyData.updateExam : StudyData.updateDeadline)(item.id, fields);
+      } else {
+        // Changed from exam to deadline (or back): move it to the other list.
+        job = (item.kind === "exam" ? StudyData.deleteExam : StudyData.deleteDeadline)(item.id).then(function () { return add(fields); });
+      }
+      job.then(function (saved) {
+        const days = daysFromToday(date);
+        done(item ? "Saved." : "Added. " + (days >= 0 ? plural(days, "day") + " to go." : "That date has passed."), saved && days >= 0 ? saved.id : undefined);
+      });
+    });
+
+    const del = document.getElementById("dDelete");
+    if (del) del.addEventListener("click", function () {
+      if (!del.classList.contains("is-armed")) {
+        del.classList.add("is-armed");
+        del.textContent = "Tap again to delete for good";
+        return;
+      }
+      (item.kind === "exam" ? StudyData.deleteExam : StudyData.deleteDeadline)(item.id).then(function () {
+        done("Deleted \u201C" + item.name + "\u201D.", null);
       });
     });
   }

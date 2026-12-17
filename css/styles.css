@@ -1071,3 +1071,20 @@ button { cursor: pointer; }
 .tt-room:disabled { opacity: 0.35; }
 .tt-gap { margin: 6px 0 8px 13px; font-size: 13px; color: var(--faint); }
 .tt-hint { margin: 10px 0 14px; }
+
+/* =====================================================================
+   Phase 2: countdown editing
+   ===================================================================== */
+.sample-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px;
+  font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.03em;
+  color: var(--muted); border: 1px dashed var(--faint); vertical-align: 2px;
+}
+.link-btn { margin-top: 10px; padding: 8px 0; background: none; border: 0; color: var(--lamp); font-weight: 600; font-size: 15px; }
+.exam.is-past { opacity: 0.6; }
+.past { margin-top: 26px; }
+.past summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 8px 0; list-style-position: inside; }
+.past summary .count { margin-left: 8px; }
+.kind-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 16px; }
+.kind-tabs .day-tab[aria-checked="true"] { color: var(--ink); border-color: transparent; background: linear-gradient(135deg, var(--lamp), #8B9CFF); }
+.field[hidden] { display: none; }

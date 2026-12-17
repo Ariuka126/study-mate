@@ -74,6 +74,11 @@
     return toISODate(d);
   }
 
+  // Starter dates are guesses; "sample" shows a small label until you edit them.
+  function markSamples(list) {
+    return list.map(function (x) { return Object.assign({ sample: true }, x); });
+  }
+
   // A unique name for each new item, made from the time plus random letters.
   function newId() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -146,8 +151,8 @@
           created: new Date().toISOString(),
         };
       }),
-      // SAMPLE exam dates. Replace them with your real dates later.
-      exams: [
+      // SAMPLE exam dates (marked sample: true). Replace them with your real dates later.
+      exams: markSamples([
         { id: "hsk4",   subject: "hsk",  name: "HSK 4",                     date: "2027-03-20" },
         { id: "csca",   subject: null,   name: "CSCA",                      date: "2027-04-17" },
         { id: "cs-1",   subject: "cs",   name: "Computer Science, Paper 1", date: "2027-05-10" },
@@ -157,9 +162,10 @@
         { id: "cs-2",   subject: "cs",   name: "Computer Science, Paper 2", date: "2027-05-25" },
         { id: "phys-2", subject: "phys", name: "Physics, Paper 2",          date: "2027-06-02" },
         { id: "s1-5",   subject: "s1",   name: "Statistics 1, Paper 5",     date: "2027-06-08" },
-      ],
+      ]),
       // SAMPLE scholarship deadlines (China). Replace with the real ones.
-      deadlines: [
+      // University application "windows" are an open date and a close date.
+      deadlines: markSamples([
         { id: "hit-email",  name: "Send the email to HIT",       date: "2027-01-08" },
         { id: "hskk",       name: "HSKK results come out",       date: "2027-01-22" },
         { id: "heu-open",   name: "HEU applications open",       date: "2027-02-01" },
@@ -167,11 +173,13 @@
         { id: "hit-open",   name: "HIT applications open",       date: "2027-03-01" },
         { id: "heu-close",  name: "HEU applications close",      date: "2027-04-30" },
         { id: "hit-close",  name: "HIT applications close",      date: "2027-05-15" },
-      ],
+      ]),
       // Pomodoro settings, in minutes. "sound" turns the end-of-session chime on.
       timerSettings: { focus: 25, shortBreak: 5, longBreak: 15, sound: true },
-      // Finished focus sessions (filled in by the timer in task 5).
+      // Finished focus sessions: { start, at, minutes, taskId, subject, title }.
       studyLog: [],
+      // The Pomodoro clock itself, so it survives the app being closed.
+      timerState: null,
       lastBackup: null,            // when you last exported a backup
     };
   }
@@ -236,6 +244,7 @@
     d.timerSettings = Object.assign({}, base.timerSettings, d.timerSettings);
     d.homework.forEach(function (h) { if (h.reminder === undefined) h.reminder = null; });
     if (d.lastBackup === undefined) d.lastBackup = null;
+    if (d.timerState === undefined) d.timerState = null;
     d.version = DATA_VERSION;
     return d;
   }
@@ -368,6 +377,12 @@
       return answer(store.timerSettings);
     },
     getStudyLog: function () { return answer(store.studyLog); },
+    getTimerState: function () { return answer(store.timerState); },
+    saveTimerState: function (state) {
+      store.timerState = state ? JSON.parse(JSON.stringify(state)) : null;
+      save();
+      return answer(store.timerState);
+    },
     addStudySession: function (session) {
       return addTo("studyLog", session, { at: new Date().toISOString() });
     },
