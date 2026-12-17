@@ -1020,3 +1020,54 @@ button { cursor: pointer; }
 .btn.quiet.danger { color: var(--warn); border-color: rgba(253, 164, 175, 0.35); }
 .btn.quiet.danger.is-armed { background: rgba(253, 164, 175, 0.16); border-color: var(--warn); }
 .sheet:focus { outline: none; }
+
+/* =====================================================================
+   Phase 2: Today's due groups and the timetable editor
+   ===================================================================== */
+.journal-summary .is-late { color: var(--warn); }
+.due-group { margin: 14px 0 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.due-group:first-of-type { margin-top: 4px; }
+.due-group.is-late { color: var(--warn); }
+.tasks.is-overdue .task {
+  margin: 0 -10px; padding-left: 10px; padding-right: 10px;
+  border-radius: 14px; border-bottom-color: transparent;
+  background: rgba(253, 164, 175, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(253, 164, 175, 0.25);
+}
+.tasks.is-overdue .task + .task { margin-top: 6px; }
+.empty a { color: var(--lamp); }
+
+.view-head.has-action { position: relative; padding-right: 76px; }
+.head-btn {
+  position: absolute; top: 6px; right: 0;
+  min-height: 40px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--glass-line); background: var(--glass); color: var(--paper);
+  font-weight: 600; font-size: 14px;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.head-btn:active { transform: scale(0.96); }
+
+.day-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 14px; }
+.day-tab {
+  min-height: 44px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--muted); font-weight: 600;
+}
+.day-tab[aria-selected="true"] { color: var(--ink); border-color: transparent; background: linear-gradient(135deg, var(--lamp), #8B9CFF); }
+.tt-row {
+  display: grid; grid-template-columns: 46px 1fr 108px; gap: 6px; align-items: center;
+  padding: 6px 0 6px 10px; border-left: 3px solid var(--c); margin-bottom: 4px;
+}
+.tt-time { font-size: 12px; color: var(--muted); line-height: 1.2; }
+.tt-time b { display: block; font-size: 14px; color: var(--paper); font-weight: 600; }
+.tt-subject, .tt-room {
+  min-height: 44px; min-width: 0; width: 100%;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--ink-sunk);
+  padding: 0 8px; font-size: 16px; color: var(--paper);
+}
+.tt-subject { -webkit-appearance: none; appearance: none; padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.tt-subject option { background: #151B3A; color: var(--paper); }
+.tt-room:disabled { opacity: 0.35; }
+.tt-gap { margin: 6px 0 8px 13px; font-size: 13px; color: var(--faint); }
+.tt-hint { margin: 10px 0 14px; }

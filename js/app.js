@@ -161,6 +161,17 @@
     return StudyData.getHomework().then(function (list) { data.homework = list; });
   }
 
+  // The next day (after today) that has at least one lesson, or null.
+  function nextSchoolDay(fromIndex) {
+    for (let k = 1; k <= 7; k++) {
+      const d = (fromIndex + k) % 7;
+      if (d > 4) continue;
+      const blocks = lessonBlocks(d);
+      if (blocks.length) return { day: d, block: blocks[0] };
+    }
+    return null;
+  }
+
   // ---------------------------------------------------------------------------
   // Screen: Today
   // ---------------------------------------------------------------------------
@@ -171,23 +182,30 @@
     const blocks = isSchoolDay ? lessonBlocks(dayIndex) : [];
     const now = nowMinutes();
 
+    // Homework that is overdue, due today or due tomorrow (not done yet).
     const due = data.homework
       .filter(function (h) { return !h.done && daysFromToday(h.due) <= 1; })
-      .sort(function (a, b) { return a.due < b.due ? -1 : 1; });
+      .sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+    const overdue = due.filter(function (h) { return daysFromToday(h.due) < 0; });
 
     const left = blocks.filter(function (b) { return minutes(b.end) > now; }).length;
     let summary;
     if (!isSchoolDay) summary = "No school today.";
+    else if (!blocks.length) summary = "No lessons today.";
     else if (left === 0) summary = "Classes are done for today.";
     else summary = "<strong>" + plural(left, "lesson") + "</strong> still to go.";
-    summary += " <strong>" + plural(due.length, "thing") + "</strong> due by tomorrow.";
+    summary += " <strong>" + plural(due.length - overdue.length, "thing") + "</strong> due by tomorrow" +
+      (overdue.length ? ', <strong class="is-late">' + overdue.length + " overdue</strong>." : ".");
 
     let lessonsHtml = "";
-    if (!isSchoolDay) {
-      const monday = lessonBlocks(0)[0];
+    if (!blocks.length) {
+      const next = nextSchoolDay(dayIndex);
       lessonsHtml =
-        '<div class="empty"><p class="empty-lead">A free day.</p>' +
-        "<p>Monday starts with " + esc(subject(monday.subject).name) + " at " + monday.start + ".</p></div>";
+        '<div class="empty"><p class="empty-lead">' + (isSchoolDay ? "No lessons today." : "A free day.") + "</p>" +
+        (next
+          ? "<p>" + DAY_NAMES[next.day] + " starts with " + esc(subject(next.block.subject).name) + " at " + next.block.start + ".</p>"
+          : '<p>Your timetable is empty. <a href="#week">Add your lessons</a>.</p>') +
+        "</div>";
     } else {
       lessonsHtml = '<ul class="lessons">';
       blocks.forEach(function (b, i) {
@@ -225,9 +243,23 @@
       lessonsHtml += "</ul>";
     }
 
-    const dueHtml = due.length
-      ? '<ul class="tasks">' + due.map(function (h) { return taskRow(h); }).join("") + "</ul>"
-      : '<div class="empty"><p class="empty-lead">Nothing due today or tomorrow.</p><p>Enjoy the quiet, or get ahead on something.</p></div>';
+    // Group the list: Overdue (highlighted), Today, Tomorrow.
+    let dueHtml = "";
+    [
+      { label: "Overdue",  late: true, test: function (n) { return n < 0; } },
+      { label: "Today",    test: function (n) { return n === 0; } },
+      { label: "Tomorrow", test: function (n) { return n === 1; } },
+    ].forEach(function (g) {
+      const items = due.filter(function (h) { return g.test(daysFromToday(h.due)); });
+      if (!items.length) return;
+      dueHtml += '<p class="due-group' + (g.late ? " is-late" : "") + '">' + g.label + "</p>" +
+        '<ul class="tasks' + (g.late ? " is-overdue" : "") + '">' + items.map(function (h) { return taskRow(h); }).join("") + "</ul>";
+    });
+    if (!due.length) {
+      dueHtml = data.homework.length
+        ? '<div class="empty"><p class="empty-lead">Nothing due today or tomorrow.</p><p>Enjoy the quiet, or get ahead on something.</p></div>'
+        : '<div class="empty"><p class="empty-lead">No homework yet.</p><p><a href="#homework">Add your first one</a> in Homework.</p></div>';
+    }
 
     app.innerHTML =
       '<div class="view">' +
@@ -286,8 +318,9 @@
   function renderWeek() {
     const todayIdx = weekdayIndex(new Date());
     const now = nowMinutes();
+    // Weeks start on Monday. On Saturday and Sunday, show the coming week.
     const monday = startOfToday();
-    monday.setDate(monday.getDate() - todayIdx);
+    monday.setDate(monday.getDate() - todayIdx + (todayIdx > 4 ? 7 : 0));
 
     // Lesson rows are at least 46px tall; the day-name and lunch rows fit their text.
     const rows = ["auto"];
@@ -343,13 +376,17 @@
 
     app.innerHTML =
       '<div class="view">' +
-        '<header class="view-head"><h1 class="view-title">Timetable</h1><p class="view-sub">Class 11C, the same every week. Tap a lesson for details.</p></header>' +
+        '<header class="view-head has-action"><h1 class="view-title">Timetable</h1><p class="view-sub">Class 11C, the same every week. Tap a lesson for details.</p>' +
+          '<button class="head-btn" id="editTimetable" type="button">Edit</button></header>' +
         '<div class="week-wrap">' + html + "</div>" +
         '<p class="after-note">From ' + data.afterSchool.start + ": " + esc(data.afterSchool.label.toLowerCase()) + " in the " + esc(data.afterSchool.place.toLowerCase()) + ".</p>" +
         '<ul class="legend">' + legend + "</ul>" +
       "</div>";
 
     wireLessonButtons(app);
+    document.getElementById("editTimetable").addEventListener("click", function () {
+      openTimetableEditor(todayIdx < 5 ? todayIdx : 0);
+    });
   }
 
   // Tapping any lesson (Today row or grid cell) opens its details.
@@ -384,8 +421,110 @@
         "<dt>Each week</dt><dd>" + plural(also, "lesson") + "</dd>" +
       "</dl>" +
       (b.subject === "ms" ? '<p class="view-sub" style="margin:0 0 18px">Practise writing the script in the Suriy app.</p>' : "") +
+      '<button class="btn quiet" id="changeLesson" type="button">Change ' + DAY_NAMES[b.day] + "'s lessons</button>" +
       '<button class="btn quiet" data-close>Close</button>'
     );
+    document.getElementById("changeLesson").addEventListener("click", function () { openTimetableEditor(b.day); });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Timetable editor: change the subject and room of any lesson, by hand
+  // ---------------------------------------------------------------------------
+  // You edit a "draft" copy. Nothing is saved until you tap Save.
+  function openTimetableEditor(startDay) {
+    let draft = JSON.parse(JSON.stringify(data.timetable));
+    let day = startDay;
+    const choices = Object.keys(data.subjects);
+
+    // The room a subject usually uses, so picking it fills the room for you.
+    function usualRoom(subjectId) {
+      const counts = {};
+      draft.concat(data.timetable).forEach(function (d) {
+        d.forEach(function (l) { if (l && l.subject === subjectId && l.room) counts[l.room] = (counts[l.room] || 0) + 1; });
+      });
+      return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0] || "";
+    }
+
+    openSheet(
+      '<h2 id="sheetTitle">Edit timetable</h2>' +
+      '<div class="day-tabs" role="tablist" aria-label="Day">' +
+        DAY_NAMES.slice(0, 5).map(function (n, i) {
+          return '<button type="button" role="tab" class="day-tab" data-day="' + i + '" aria-selected="' + (i === day) + '">' + n.slice(0, 3) + "</button>";
+        }).join("") +
+      "</div>" +
+      '<div id="ttBody"></div>' +
+      '<p class="field-hint tt-hint">The same lessons repeat every week. Pick “Free” for an empty period.</p>' +
+      '<button class="btn" id="ttSave" type="button">Save timetable</button>' +
+      '<button class="btn quiet" data-close type="button">Cancel</button>'
+    );
+
+    function drawDay() {
+      sheet.querySelectorAll(".day-tab").forEach(function (t) { t.setAttribute("aria-selected", String(Number(t.dataset.day) === day)); });
+      // A day may be shorter than the list of periods; treat missing ones as free.
+      let html = "";
+      data.periods.forEach(function (p, i) {
+        const lesson = draft[day][i] || null;
+        const subj = lesson ? lesson.subject : "";
+        html += '<div class="tt-row" style="--c:' + (subj ? subject(subj).colour : "transparent") + '">' +
+          '<span class="tt-time"><b>' + p.start + "</b>" + p.end + "</span>" +
+          '<select class="tt-subject" data-i="' + i + '" aria-label="' + esc(DAY_NAMES[day] + " " + p.start + " subject") + '">' +
+            '<option value="">Free</option>' +
+            choices.map(function (id) {
+              return '<option value="' + id + '"' + (id === subj ? " selected" : "") + ">" + esc(subject(id).name) + "</option>";
+            }).join("") +
+          "</select>" +
+          '<input class="tt-room" data-i="' + i + '" value="' + esc(lesson ? lesson.room || "" : "") + '" placeholder="Room"' + (subj ? "" : " disabled") +
+            ' aria-label="' + esc(DAY_NAMES[day] + " " + p.start + " room") + '">' +
+        "</div>" +
+        (p.after ? '<p class="tt-gap">' + esc(p.after) + "</p>" : "");
+      });
+      const body = document.getElementById("ttBody");
+      body.innerHTML = html;
+
+      body.querySelectorAll(".tt-subject").forEach(function (sel) {
+        sel.addEventListener("change", function () {
+          const i = Number(sel.dataset.i);
+          const row = sel.closest(".tt-row");
+          const room = row.querySelector(".tt-room");
+          if (!sel.value) {
+            draft[day][i] = null;
+            room.value = ""; room.disabled = true;
+            row.style.setProperty("--c", "transparent");
+            return;
+          }
+          const old = draft[day][i];
+          // Fill in the usual room if the box is empty or still shows the old subject's room.
+          if (!room.value || (old && room.value === usualRoom(old.subject))) room.value = usualRoom(sel.value);
+          room.disabled = false;
+          draft[day][i] = { subject: sel.value, room: room.value };
+          row.style.setProperty("--c", subject(sel.value).colour);
+        });
+      });
+      body.querySelectorAll(".tt-room").forEach(function (input) {
+        input.addEventListener("input", function () {
+          const l = draft[day][Number(input.dataset.i)];
+          if (l) l.room = input.value.trim();
+        });
+      });
+    }
+
+    sheet.querySelectorAll(".day-tab").forEach(function (t) {
+      t.addEventListener("click", function () { day = Number(t.dataset.day); drawDay(); });
+    });
+    document.getElementById("ttSave").addEventListener("click", function () {
+      // Make every day exactly as long as the list of periods.
+      draft = draft.map(function (d) {
+        return data.periods.map(function (p, i) { return d[i] || null; });
+      });
+      StudyData.saveTimetable(draft).then(function (saved) {
+        data.timetable = saved;
+        closeSheet();
+        renderers[currentTab]();
+        app.firstElementChild.style.animation = "none";
+        toast("Timetable saved.");
+      });
+    });
+    drawDay();
   }
 
   // The subjects you can pick for homework (your own list, plus Global Perspectives).
