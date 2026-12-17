@@ -1,0 +1,176 @@
+/*
+  data.js — the ONLY file that knows where your data lives.
+
+  Every other file asks this file for data through the functions at the
+  bottom (StudyData.getHomework(), StudyData.getExams(), and so on).
+  Later we can make these functions read from a synced online database
+  instead, and nothing else in the app has to change.
+
+  Phase 1: everything here is realistic FAKE data, kept only in memory.
+  If you reload the page, any homework you added disappears. Phase 2 will
+  save it for real on your phone (in "local storage").
+
+  Every function returns a Promise (a value that arrives "a moment later").
+  A real database is always a moment away, so the rest of the app is
+  already written to wait for answers.
+*/
+
+(function () {
+  "use strict";
+
+  // ---- Subjects -----------------------------------------------------------
+  // colour: a soft colour used as a thin line beside the subject.
+  // short: a short name used in the small weekly grid.
+  // Your chosen AS subjects get a colour; whole-class lessons stay neutral.
+  // script: the name in traditional Mongolian script (shown vertically).
+  const subjects = [
+    { id: "phys", name: "Physics",            short: "Phy",  colour: "#7E9CC4" },
+    { id: "chem", name: "Chemistry",          short: "Chem", colour: "#8AB394" },
+    { id: "math", name: "Maths",              short: "Math", colour: "#C7A3CF" },
+    { id: "p1",   name: "Pure Maths 1",       short: "P1",   colour: "#C7A3CF" },
+    { id: "s1",   name: "Statistics 1",       short: "S1",   colour: "#CF92B0" },
+    { id: "cs",   name: "Computer Science",   short: "CS",   colour: "#79B5B0" },
+    { id: "ms",   name: "Mongolian script",   short: "Script", colour: "#A9B46B",
+      script: "\u182E\u1823\u1829\u182D\u1823\u182F \u182A\u1822\u1834\u1822\u182D" },
+    { id: "mlang",name: "Mongolian language", short: "Mon",  colour: "#A9B46B" },
+    { id: "hsk",  name: "Chinese",            short: "Chi",  colour: "#E08A7E" },
+    { id: "eng",  name: "English",            short: "Eng",  colour: "#8F877B" },
+    { id: "lit",  name: "Literature",         short: "Lit",  colour: "#8F877B" },
+    { id: "soc",  name: "Social studies",     short: "Soc",  colour: "#8F877B" },
+    { id: "pe",   name: "PE",                 short: "PE",   colour: "#8F877B" },
+  ];
+
+  // ---- The school day -------------------------------------------------------
+  // From your second-term timetable for class 11C (from 9 November 2026).
+  // Lesson slots, the same every week. Times are 24-hour "HH:MM".
+  // "after" names the gap that follows a lesson.
+  const periods = [
+    { start: "08:15", end: "09:00" },
+    { start: "09:00", end: "09:45" },
+    { start: "09:45", end: "10:30" },
+    { start: "10:30", end: "11:15" },
+    { start: "11:15", end: "12:00", after: "Lunch" },
+    { start: "12:45", end: "13:30" },
+    { start: "13:30", end: "14:15" },
+    { start: "14:15", end: "15:00" },
+    { start: "15:00", end: "15:45" },
+    { start: "15:45", end: "16:30" },
+  ];
+
+  // ---- Weekly timetable -----------------------------------------------------
+  // One row per school day (Monday to Friday), one entry per period above.
+  // Read from the colour blocks: yellow = Computer Science (B12),
+  // green = Chemistry (ChLab), blue = Physics group 1 (GR1 lab),
+  // beige = Maths, purple = Chinese. null means a free period.
+  const rooms = {
+    phys: "GR1 lab", chem: "ChLab", math: "Room 404", cs: "B12",
+    ms: "Room 401", mlang: "Room 401", hsk: "Room 403", eng: "Room 403",
+    lit: "Room 401", soc: "Room 401", pe: "Gym",
+  };
+  const week = [
+    ["cs",   "cs",   "ms",   "lit",  "math", "math", "phys", "phys", "chem",  "chem" ], // Monday
+    ["chem", "chem", "cs",   "cs",   "math", "math", "eng",  "eng",  "phys",  "phys" ], // Tuesday
+    ["soc",  "pe",   "pe",   "eng",  "eng",  "chem", "chem", "math", "math",  "hsk"  ], // Wednesday
+    ["math", "math", "chem", "chem", "cs",   "cs",   "phys", "phys", "mlang", "mlang"], // Thursday
+    ["math", "math", "cs",   "cs",   "eng",  "eng",  "phys", "phys", "hsk",   "hsk"  ], // Friday
+  ];
+
+  // ---- Homework -------------------------------------------------------------
+  // dueIn: days from today (0 = today, 1 = tomorrow, -1 = yesterday).
+  // Counting from today keeps the fake list looking fresh whenever you open it.
+  const homeworkSeed = [
+    { subject: "p1",   title: "Exercise 4C, circular measure",      dueIn: 0 },
+    { subject: "phys", title: "Write up the resistivity practical", dueIn: -1 },
+    { subject: "chem", title: "Enthalpy changes worksheet",         dueIn: 1 },
+    { subject: "ms",   title: "Copy 20 words in Mongolian script",  dueIn: 1 },
+    { subject: "phys", title: "Past paper 22, questions 1 to 4",    dueIn: 2 },
+    { subject: "hsk",  title: "HSK 4 lesson 7 vocabulary",          dueIn: 3 },
+    { subject: "s1",   title: "Permutations practice set",          dueIn: 4 },
+    { subject: "cs",   title: "Trace table for bubble sort",        dueIn: 6, done: true },
+    { subject: "chem", title: "Read chapter 9, reaction kinetics",  dueIn: 9 },
+    { subject: "cs",   title: "Pseudocode: linear search",          dueIn: -2, done: true },
+  ];
+
+  function toISODate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function dayFromToday(offset) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + offset);
+    return toISODate(d);
+  }
+
+  let nextId = 1;
+  const homework = homeworkSeed.map(function (h) {
+    return {
+      id: String(nextId++),
+      subject: h.subject,
+      title: h.title,
+      due: dayFromToday(h.dueIn),
+      done: Boolean(h.done),
+    };
+  });
+
+  // ---- Exams ----------------------------------------------------------------
+  // SAMPLE dates only. Replace them with your real dates later.
+  const exams = [
+    { id: "hsk4",   subject: "hsk",  name: "HSK 4",                     date: "2027-03-20" },
+    { id: "csca",   subject: null,   name: "CSCA",                      date: "2027-04-17" },
+    { id: "cs-1",   subject: "cs",   name: "Computer Science, Paper 1", date: "2027-05-10" },
+    { id: "phys-1", subject: "phys", name: "Physics, Paper 1",          date: "2027-05-13" },
+    { id: "p1-1",   subject: "p1",   name: "Pure Maths 1, Paper 1",     date: "2027-05-18" },
+    { id: "chem-2", subject: "chem", name: "Chemistry, Paper 2",        date: "2027-05-21" },
+    { id: "cs-2",   subject: "cs",   name: "Computer Science, Paper 2", date: "2027-05-25" },
+    { id: "phys-2", subject: "phys", name: "Physics, Paper 2",          date: "2027-06-02" },
+    { id: "s1-5",   subject: "s1",   name: "Statistics 1, Paper 5",     date: "2027-06-08" },
+  ];
+
+  // ---- Helpers --------------------------------------------------------------
+  // Hand out copies, so other files can never change the data by accident.
+  function answer(value) {
+    return Promise.resolve(JSON.parse(JSON.stringify(value)));
+  }
+
+  // ---- The public "doorway" the rest of the app uses ------------------------
+  window.StudyData = {
+    getSubjects: function () { return answer(subjects); },
+    getPeriods: function () { return answer(periods); },
+
+    // Returns 5 days (Monday first); each day is a list of lessons or null.
+    getTimetable: function () {
+      return answer(week.map(function (day) {
+        return day.map(function (subjectId) {
+          return subjectId ? { subject: subjectId, room: rooms[subjectId] } : null;
+        });
+      }));
+    },
+
+    getHomework: function () { return answer(homework); },
+
+    // Phase 1: kept in memory only (gone after a reload).
+    addHomework: function (item) {
+      const created = {
+        id: String(nextId++),
+        subject: item.subject,
+        title: item.title,
+        due: item.due,
+        done: false,
+      };
+      homework.push(created);
+      return answer(created);
+    },
+
+    setHomeworkDone: function (id, done) {
+      const found = homework.find(function (h) { return h.id === id; });
+      if (found) found.done = Boolean(done);
+      return answer(found || null);
+    },
+
+    getExams: function () { return answer(exams); },
+  };
+})();

@@ -1,0 +1,59 @@
+# Study Mate
+
+A personal study companion for my iPhone: today's classes, my weekly timetable,
+homework, an exam countdown and (soon) a focus timer.
+
+Plain HTML, CSS and JavaScript. No frameworks and no build step.
+
+## What each file does
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The page itself, plus the lines that let the iPhone install it full-screen. |
+| `css/styles.css` | All colours, fonts, spacing and animations ("Night journal" look). |
+| `js/data.js` | **The only file that holds or fetches data.** Swap this later for a synced database. |
+| `js/app.js` | Draws each screen and reacts to taps. Always asks `data.js` for data. |
+| `manifest.webmanifest` | Tells phones the app's name, colours and icon. |
+| `icons/` | The home-screen icon in three sizes. |
+| `fonts/` | The fonts, stored here so the app works without internet. |
+
+## Run it on your Linux computer
+
+1. Open the **Terminal** app.
+2. Go into the project folder (change the path if you saved it somewhere else):
+   ```
+   cd ~/study-mate
+   ```
+3. Start a tiny web server (Python is already on CachyOS):
+   ```
+   python -m http.server 8000
+   ```
+4. Open your browser and go to `http://localhost:8000`.
+5. To stop the server, click the Terminal window and press `Ctrl` + `C`.
+
+## Open it on your iPhone
+
+The app is published with GitHub Pages at:
+**https://ariuka126.github.io/study-mate/**
+
+1. Open that link in **Safari** (it must be Safari).
+2. Tap the **Share** button (the square with an arrow pointing up).
+3. Scroll down and tap **Add to Home Screen**, then **Add**.
+4. Open Study Mate from your home screen. It fills the whole screen like a real app.
+
+## Undo a mistake with git
+
+Git saves "undo points" called commits. To see them:
+```
+git log --oneline
+```
+To throw away changes you have not saved yet in one file:
+```
+git restore js/app.js
+```
+
+## Phases
+
+- [x] Phase 1: design and screens with sample data
+- [ ] Phase 2: real homework saving, real Today view, Pomodoro timer
+- [ ] Phase 3: calendar (.ics) export and a daily summary
