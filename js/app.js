@@ -374,7 +374,7 @@
   const SUBJECT_WORDS = [
     [/\bphys/i, "phys"], [/\bchem/i, "chem"], [/\b(p1|pure)\b/i, "p1"], [/\b(s1|stat)/i, "s1"],
     [/\b(cs|computer|pseudocode)\b/i, "cs"], [/\bscript\b|бичиг/i, "ms"], [/\bmongol/i, "mlang"],
-    [/\b(hsk|chinese|hanzi)\b/i, "hsk"], [/\benglish\b/i, "eng"], [/\bmaths?\b/i, "p1"],
+    [/\b(hsk|chinese|hanzi)\b/i, "hsk"], [/\benglish\b/i, "eng"], [/\b(gp|global)\b/i, "gp"], [/\bmaths?\b/i, "p1"],
   ];
 
   // Returns { title, due, said } where "said" is the date words we understood.
@@ -450,7 +450,7 @@
         '<ul class="tasks">' + done.map(function (h) { return taskRow(h); }).join("") + "</ul>";
     }
 
-    const choices = ["phys", "chem", "p1", "s1", "cs", "ms", "mlang", "hsk", "eng"];
+    const choices = ["phys", "chem", "p1", "s1", "cs", "gp", "ms", "mlang", "hsk", "eng"];
     const chips = choices.map(function (id) {
       const s = subject(id);
       return '<button type="button" class="subject-pick" role="radio" aria-checked="' + (id === quickSubject) + '" data-subject="' + id + '" style="--c:' + s.colour + '">' +

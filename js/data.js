@@ -30,6 +30,7 @@
     { id: "p1",   name: "Pure Maths 1",       short: "P1",   colour: "#C7A3CF" },
     { id: "s1",   name: "Statistics 1",       short: "S1",   colour: "#CF92B0" },
     { id: "cs",   name: "Computer Science",   short: "CS",   colour: "#79B5B0" },
+    { id: "gp",   name: "Global Perspectives",short: "GP",   colour: "#BFA27E" },
     { id: "ms",   name: "Mongolian script",   short: "Script", colour: "#A9B46B",
       script: "\u182E\u1823\u1829\u182D\u1823\u182F \u182A\u1822\u1834\u1822\u182D" },
     { id: "mlang",name: "Mongolian language", short: "Mon",  colour: "#A9B46B" },
@@ -59,19 +60,20 @@
 
   // ---- Weekly timetable -----------------------------------------------------
   // One row per school day (Monday to Friday), one entry per period above.
-  // Read from the colour blocks: yellow = Computer Science (B12),
+  // Read from the colour blocks: yellow = Computer Science (B12) on Monday and
+  // Friday, Global Perspectives (GR2, room 407) on Tuesday and Thursday,
   // green = Chemistry (ChLab), blue = Physics group 1 (GR1 lab),
   // beige = Maths, purple = Chinese. null means a free period.
   const rooms = {
-    phys: "GR1 lab", chem: "ChLab", math: "Room 401", cs: "B12",
+    phys: "GR1 lab", chem: "ChLab", math: "Room 401", cs: "B12", gp: "Room 407",
     ms: "Room 401", mlang: "Room 401", hsk: "Room 401", eng: "Room 403",
     lit: "Room 401", soc: "Room 401", pe: "Gym",
   };
   const week = [
     ["cs",   "cs",   "ms",   "lit",  "math", "math", "phys", "phys", "chem",  "chem" ], // Monday
-    ["chem", "chem", "cs",   "cs",   "math", "math", "eng",  "eng",  "phys",  "phys" ], // Tuesday
+    ["chem", "chem", "gp",   "gp",   "math", "math", "eng",  "eng",  "phys",  "phys" ], // Tuesday
     ["soc",  "pe",   "pe",   "eng",  "eng",  "chem", "chem", "math", "math",  "hsk"  ], // Wednesday
-    ["math", "math", "chem", "chem", "cs",   "cs",   "phys", "phys", "mlang", "mlang"], // Thursday
+    ["math", "math", "chem", "chem", "gp",   "gp",   "phys", "phys", "mlang", "mlang"], // Thursday
     ["math", "math", "cs",   "cs",   "eng",  "eng",  "phys", "phys", "hsk",   "hsk"  ], // Friday
   ];
 
