@@ -1455,6 +1455,16 @@
     });
   }
 
+  // Offline: register the service worker (sw.js), which keeps a copy of the
+  // app's files on the phone so it opens without internet.
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function (err) {
+        console.warn("Offline mode could not start", err);
+      });
+    });
+  }
+
   loadAll().then(function () { show(); checkReminders(); checkTimer(); }).catch(function (err) {
     console.error(err);
     app.innerHTML =
