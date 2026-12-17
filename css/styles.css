@@ -965,3 +965,29 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   body::before, .journal::after { animation: none !important; }
 }
+
+/* =====================================================================
+   Phase 2: backup row on Today, and the backup sheet
+   ===================================================================== */
+.data-row {
+  margin-top: 30px;
+  width: 100%;
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  text-align: left;
+  color: var(--paper);
+}
+.data-row svg { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.data-row b { display: block; font-weight: 600; }
+.data-row small { display: block; font-size: 13px; color: var(--muted); }
+.data-row.is-due { border-color: rgba(94, 234, 212, 0.45); }
+.data-row.is-due svg { stroke: var(--lamp); }
+.save-warning { margin: 24px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(253, 164, 175, 0.12); color: var(--warn); font-size: 14px; }
+.sheet-text { color: var(--muted); margin: 0 0 14px; }
+.sheet-text b { color: var(--paper); font-weight: 600; }
+.file-btn { position: relative; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.sheet .field-error { margin: 8px 0 0; }

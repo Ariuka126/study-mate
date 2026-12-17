@@ -220,9 +220,11 @@
         "</header>" +
         '<h2 class="section-title">Classes</h2>' + lessonsHtml +
         '<h2 class="section-title">Due soon <a class="section-link" href="#homework">All homework</a></h2>' + dueHtml +
+        backupRowHtml() +
       "</div>";
 
     wireTilt(document.getElementById("journal"));
+    wireBackupRow(app);
     wireChecks(app);
     wireLessonButtons(app);
   }
@@ -650,6 +652,130 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Backup: save all your data to a file, and load it back
+  // ---------------------------------------------------------------------------
+  // Why: your iPhone keeps this app's data inside Safari's storage. If the
+  // phone runs very low on space, if you clear Safari's website data, or if
+  // you delete the app from your home screen, that data can disappear.
+  // A backup file in the Files app (or iCloud Drive) is your safety copy.
+
+  function ago(isoTime) {
+    const days = Math.floor((Date.now() - new Date(isoTime).getTime()) / 86400000);
+    if (days <= 0) return "today";
+    if (days === 1) return "yesterday";
+    return days + " days ago";
+  }
+
+  function backupStatus() {
+    if (!data.lastBackup) return "No backup yet.";
+    return "Last backup " + ago(data.lastBackup) + ".";
+  }
+
+  // A quiet row at the bottom of Today. It glows when a backup is overdue.
+  function backupRowHtml() {
+    const old = !data.lastBackup || Date.now() - new Date(data.lastBackup).getTime() > 7 * 86400000;
+    const warn = StudyData.canSave() ? "" :
+      '<p class="save-warning" role="alert">This browser is not letting Study Mate save. Anything you change will be lost when you close it. Export a backup now.</p>';
+    return warn +
+      '<button class="data-row' + (old ? " is-due" : "") + '" id="backupRow" type="button">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></svg>' +
+        '<span><b>Backup</b><small>' + esc(backupStatus()) + (old ? " Time to save a copy." : "") + "</small></span>" +
+      "</button>";
+  }
+
+  function wireBackupRow(root) {
+    const row = root.querySelector("#backupRow");
+    if (row) row.addEventListener("click", openBackupSheet);
+  }
+
+  function openBackupSheet() {
+    openSheet(
+      '<h2 id="sheetTitle">Backup</h2>' +
+      '<p class="sheet-text">Your homework, timetable, dates and timer settings are saved only on this phone. ' +
+        "iOS can clear them, for example when the phone is low on space or if you delete the app from the home screen. " +
+        "Save a backup file to the Files app about once a week.</p>" +
+      '<p class="sheet-text"><b>' + esc(backupStatus()) + "</b></p>" +
+      '<button class="btn" id="exportBtn" type="button">Export backup</button>' +
+      '<label class="btn quiet file-btn">Import backup' +
+        '<input id="importFile" type="file" accept=".json,application/json"></label>' +
+      '<p class="field-error" id="backupMsg" role="status"></p>' +
+      '<button class="btn quiet" data-close type="button">Close</button>'
+    );
+    document.getElementById("exportBtn").addEventListener("click", exportBackup);
+    document.getElementById("importFile").addEventListener("change", function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (file) readBackupFile(file);
+    });
+  }
+
+  function exportBackup() {
+    StudyData.exportBackup().then(function (b) {
+      data.lastBackup = new Date().toISOString();
+      const file = new File([b.text], b.filename, { type: "application/json" });
+      // On iPhone, the Share menu lets you "Save to Files". Elsewhere, download.
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        return navigator.share({ files: [file], title: "Study Mate backup" }).then(function () {
+          backupDone();
+        }).catch(function (err) {
+          if (err && err.name === "AbortError") return;   // you closed the Share menu
+          downloadFile(file);
+        });
+      }
+      downloadFile(file);
+    });
+  }
+
+  function downloadFile(file) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    backupDone();
+  }
+
+  function backupDone() {
+    closeSheet();
+    toast("Backup saved. Keep the file somewhere safe.");
+    if (currentTab === "today") show();
+  }
+
+  function readBackupFile(file) {
+    const msg = document.getElementById("backupMsg");
+    const reader = new FileReader();
+    reader.onload = function () {
+      const text = String(reader.result);
+      StudyData.checkBackup(text).then(function (info) {
+        openSheet(
+          '<h2 id="sheetTitle">Replace your data?</h2>' +
+          '<p class="sheet-text">This backup has ' + plural(info.homework, "homework item") + ", " +
+            plural(info.exams, "exam") + " and " + plural(info.deadlines, "deadline") +
+            (info.savedAt ? ", saved on " + esc(new Date(info.savedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : "") + ".</p>" +
+          '<p class="sheet-text">Everything in the app now will be replaced by the backup. This cannot be undone.</p>' +
+          '<button class="btn" id="confirmImport" type="button">Replace my data</button>' +
+          '<button class="btn quiet" data-close type="button">Cancel</button>'
+        );
+        document.getElementById("confirmImport").addEventListener("click", function () {
+          StudyData.importBackup(text).then(loadAll).then(function () {
+            closeSheet();
+            show();
+            toast("Backup loaded.");
+          }).catch(function (err) {
+            toast(err.message);
+          });
+        });
+      }).catch(function (err) {
+        if (msg) msg.textContent = err.message;
+      });
+    };
+    reader.onerror = function () { if (msg) msg.textContent = "That file could not be read."; };
+    reader.readAsText(file);
+  }
+
+  // ---------------------------------------------------------------------------
   // Sheet (slide-up panel)
   // ---------------------------------------------------------------------------
   let lastFocus = null;
@@ -718,20 +844,30 @@
   // ---------------------------------------------------------------------------
   // Start: load everything, then draw
   // ---------------------------------------------------------------------------
-  Promise.all([
-    StudyData.getSubjects(),
-    StudyData.getPeriods(),
-    StudyData.getTimetable(),
-    StudyData.getHomework(),
-    StudyData.getExams(),
-    StudyData.getAfterSchool(),
-    StudyData.getDeadlines(),
-  ]).then(function (r) {
-    const subjects = {};
-    r[0].forEach(function (s) { subjects[s.id] = s; });
-    data = { subjects: subjects, periods: r[1], timetable: r[2], homework: r[3], exams: r[4], afterSchool: r[5], deadlines: r[6] };
-    show();
-  }).catch(function (err) {
+  // loadAll() asks data.js for everything. We call it when the app opens,
+  // and again after a backup is imported, so every screen shows the new data.
+  function loadAll() {
+    return Promise.all([
+      StudyData.getSubjects(),
+      StudyData.getPeriods(),
+      StudyData.getTimetable(),
+      StudyData.getHomework(),
+      StudyData.getExams(),
+      StudyData.getAfterSchool(),
+      StudyData.getDeadlines(),
+      StudyData.getTimerSettings(),
+      StudyData.getLastBackup(),
+    ]).then(function (r) {
+      const subjects = {};
+      r[0].forEach(function (s) { subjects[s.id] = s; });
+      data = {
+        subjects: subjects, periods: r[1], timetable: r[2], homework: r[3], exams: r[4],
+        afterSchool: r[5], deadlines: r[6], timerSettings: r[7], lastBackup: r[8],
+      };
+    });
+  }
+
+  loadAll().then(show).catch(function (err) {
     console.error(err);
     app.innerHTML =
       '<div class="view load-error"><h1 class="view-title">Your study data did not load.</h1>' +

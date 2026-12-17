@@ -11,7 +11,8 @@ Plain HTML, CSS and JavaScript. No frameworks and no build step.
 | --- | --- |
 | `index.html` | The page itself, plus the lines that let the iPhone install it full-screen. |
 | `css/styles.css` | All colours, fonts, spacing and animations ("Aurora glass" look). |
-| `js/data.js` | **The only file that holds or fetches data.** Swap this later for a synced database. |
+| `js/data.js` | **The only file that holds or saves data.** Saves everything in the browser's localStorage. Swap this later for a synced database. |
+| `tests/data.test.js` | Checks that saving, backup and dates work. Run: `TZ=Asia/Ulaanbaatar node tests/data.test.js` |
 | `js/app.js` | Draws each screen and reacts to taps. Always asks `data.js` for data. |
 | `manifest.webmanifest` | Tells phones the app's name, colours and icon. |
 | `icons/` | The home-screen icon in three sizes. |
@@ -40,6 +41,18 @@ The app is published with GitHub Pages at:
 2. Tap the **Share** button (the square with an arrow pointing up).
 3. Scroll down and tap **Add to Home Screen**, then **Add**.
 4. Open Study Mate from your home screen. It fills the whole screen like a real app.
+
+## Where your data lives, and why to back it up
+
+Everything you type is saved on your phone in **localStorage**: a small
+notebook the browser keeps for each website. iOS can clear it (when the phone
+is low on space, if you clear Safari's website data, or if you delete the app
+from the home screen). So once a week, open **Today**, scroll to the bottom,
+tap **Backup**, then **Export backup**, and choose **Save to Files**.
+To get your data back, tap **Import backup** and pick that file.
+
+Note: the home-screen app and a normal Safari tab keep **separate** notebooks.
+Use the home-screen app, so your data is always in the same place.
 
 ## Undo a mistake with git
 
