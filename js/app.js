@@ -108,23 +108,36 @@
   // ---------------------------------------------------------------------------
   const tickSvg = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
 
+  const bellSvg = '<svg class="bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></svg>';
+
+  // "2027-01-05T19:30" -> "19:30" if it is on the due day, otherwise "Mon 4 Jan, 19:30"
+  function reminderLabel(h) {
+    if (!h.reminder) return "";
+    const parts = h.reminder.split("T");
+    if (parts[0] === h.due) return parts[1];
+    return parseISODate(parts[0]).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + ", " + parts[1];
+  }
+
   function taskRow(h, isNew) {
     const s = subject(h.subject);
     const late = !h.done && daysFromToday(h.due) < 0;
     return (
-      '<li class="task' + (h.done ? " is-done" : "") + (isNew ? " is-new" : "") + '" style="--c:' + s.colour + '" data-id="' + esc(h.id) + '">' +
+      '<li class="task' + (h.done ? " is-done" : "") + (late ? " is-late" : "") + (isNew ? " is-new" : "") + '" style="--c:' + s.colour + '" data-id="' + esc(h.id) + '">' +
         '<button class="check" role="checkbox" aria-checked="' + h.done + '" aria-label="Done: ' + esc(h.title) + '">' +
           '<span class="check-coin"><span class="check-front"></span><span class="check-back">' + tickSvg + "</span></span>" +
         "</button>" +
-        "<div>" +
-          '<div class="task-title">' + esc(h.title) + "</div>" +
-          '<div class="task-meta"><span class="dot"></span>' + esc(s.name) +
-            '<span class="task-due' + (late ? " is-late" : "") + '">' + esc(dueLabel(h.due)) + "</span></div>" +
-        "</div>" +
+        '<button class="task-open" type="button" aria-label="Edit: ' + esc(h.title) + '">' +
+          '<span class="task-title">' + esc(h.title) + "</span>" +
+          '<span class="task-meta"><span class="dot"></span>' + esc(s.name) +
+            '<span class="task-due' + (late ? " is-late" : "") + '">' + esc(dueLabel(h.due)) + "</span>" +
+            (h.reminder && !h.done ? '<span class="task-reminder">' + bellSvg + esc(reminderLabel(h)) + "</span>" : "") +
+          "</span>" +
+        "</button>" +
       "</li>"
     );
   }
 
+  // Ticks and taps on homework rows (used on Today and Homework).
   function wireChecks(root) {
     root.querySelectorAll(".check").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -132,14 +145,20 @@
         const done = btn.getAttribute("aria-checked") !== "true";
         btn.setAttribute("aria-checked", String(done));
         row.classList.toggle("is-done", done);
-        StudyData.setHomeworkDone(row.dataset.id, done).then(function () {
-          return StudyData.getHomework();
-        }).then(function (list) {
-          data.homework = list;
-        });
+        StudyData.setHomeworkDone(row.dataset.id, done).then(refreshHomework);
         if (done && navigator.vibrate) navigator.vibrate(8);
       });
     });
+    root.querySelectorAll(".task-open").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        openHomeworkSheet(btn.closest(".task").dataset.id);
+      });
+    });
+  }
+
+  // Ask data.js for the latest homework list.
+  function refreshHomework() {
+    return StudyData.getHomework().then(function (list) { data.homework = list; });
   }
 
   // ---------------------------------------------------------------------------
@@ -369,47 +388,15 @@
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Quick add: understand "tomorrow", "friday", "in 3 days" typed at the end
-  // ---------------------------------------------------------------------------
-  const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-  const SUBJECT_WORDS = [
-    [/\bphys/i, "phys"], [/\bchem/i, "chem"], [/\b(p1|pure)\b/i, "p1"], [/\b(s1|stat)/i, "s1"],
-    [/\b(cs|computer|pseudocode)\b/i, "cs"], [/\bscript\b|бичиг/i, "ms"], [/\bmongol/i, "mlang"],
-    [/\b(hsk|chinese|hanzi)\b/i, "hsk"], [/\benglish\b/i, "eng"], [/\b(gp|global)\b/i, "gp"], [/\bmaths?\b/i, "p1"],
-  ];
+  // The subjects you can pick for homework (your own list).
+  const HOMEWORK_SUBJECTS = ["phys", "chem", "p1", "s1", "cs", "mlang", "ms", "hsk"];
 
-  // Returns { title, due, said } where "said" is the date words we understood.
-  function readQuickText(text) {
-    let rest = text.trim();
-    let offset = null;
-    let said = "";
-    const today = startOfToday();
-    let m;
-
-    if ((m = rest.match(/\s*\b(today|tonight)$/i))) offset = 0;
-    else if ((m = rest.match(/\s*\b(tomorrow|tmrw|tmr)$/i))) offset = 1;
-    else if ((m = rest.match(/\s*\bin\s+(\d{1,2})\s+days?$/i))) offset = Number(m[1]);
-    else if ((m = rest.match(/\s*\b(?:next\s+)?(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/i))) {
-      const target = WEEKDAYS.indexOf(m[1].toLowerCase());
-      offset = (target - weekdayIndex(today) + 7) % 7 || 7;   // always the next one, never today
-    }
-    if (m) {
-      said = m[0].trim();
-      rest = rest.slice(0, rest.length - m[0].length).replace(/\s+(due|by|for|on)$/i, "").trim();
-    }
-    let due = null;
-    if (offset !== null) {
-      const d = new Date(today);
-      d.setDate(d.getDate() + offset);
-      due = toISODate(d);
-    }
-    return { title: rest, due: due, said: said };
-  }
-
-  function guessSubject(text) {
-    const hit = SUBJECT_WORDS.find(function (pair) { return pair[0].test(text); });
-    return hit ? hit[1] : null;
+  function subjectChips(selected, guess) {
+    return HOMEWORK_SUBJECTS.map(function (id) {
+      const s = subject(id);
+      return '<button type="button" class="subject-pick' + (id === guess ? " is-guess" : "") + '" role="radio" aria-checked="' + (id === selected) +
+        '" data-subject="' + id + '" style="--c:' + s.colour + '"><span class="dot"></span>' + esc(s.name) + "</button>";
+    }).join("");
   }
 
   function friendlyDue(iso) {
@@ -433,45 +420,41 @@
       { title: "This week", test: function (n) { return n > 1 && n < 7; } },
       { title: "Later",     test: function (n) { return n >= 7; } },
     ];
-    const sorted = data.homework.slice().sort(function (a, b) { return a.due < b.due ? -1 : 1; });
+    const sorted = data.homework.slice().sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
     const open = sorted.filter(function (h) { return !h.done; });
-    const done = sorted.filter(function (h) { return h.done; });
+    const done = sorted.filter(function (h) { return h.done; }).reverse();   // newest due date first
 
     let html = "";
     groups.forEach(function (g) {
       const items = open.filter(function (h) { return g.test(daysFromToday(h.due)); });
       if (!items.length) return;
-      html += '<h2 class="section-title">' + g.title + '<span class="count">' + items.length + "</span></h2>" +
+      html += '<h2 class="section-title' + (g.title === "Overdue" ? " is-late" : "") + '">' + g.title + '<span class="count">' + items.length + "</span></h2>" +
         '<ul class="tasks">' + items.map(function (h) { return taskRow(h, h.id === newId); }).join("") + "</ul>";
     });
-    if (!open.length) {
-      html += '<div class="empty"><p class="empty-lead">All done.</p><p>Type new homework in the box above.</p></div>';
+    if (!data.homework.length) {
+      html += '<div class="empty"><p class="empty-lead">No homework yet.</p><p>Type your first one above, for example \u201Cphysics worksheet friday\u201D.</p></div>';
+    } else if (!open.length) {
+      html += '<div class="empty"><p class="empty-lead">All done.</p><p>Nothing left to do. Type new homework in the box above.</p></div>';
     }
     if (done.length) {
       html += '<h2 class="section-title">Done<span class="count">' + done.length + "</span></h2>" +
         '<ul class="tasks">' + done.map(function (h) { return taskRow(h); }).join("") + "</ul>";
     }
 
-    const choices = ["phys", "chem", "p1", "s1", "cs", "gp", "ms", "mlang", "hsk", "eng"];
-    const chips = choices.map(function (id) {
-      const s = subject(id);
-      return '<button type="button" class="subject-pick" role="radio" aria-checked="' + (id === quickSubject) + '" data-subject="' + id + '" style="--c:' + s.colour + '">' +
-        '<span class="dot"></span>' + esc(s.name) + "</button>";
-    }).join("");
-
     app.innerHTML =
       '<div class="view">' +
-        '<header class="view-head"><h1 class="view-title">Homework</h1><p class="view-sub">' + plural(open.length, "thing") + " to do.</p></header>" +
+        '<header class="view-head"><h1 class="view-title">Homework</h1><p class="view-sub">' +
+          (open.length ? plural(open.length, "thing") + " to do. Tap one to change it." : "Nothing to do.") + "</p></header>" +
         '<form class="quick" id="quick" novalidate>' +
           '<label class="visually-hidden" for="quickText">New homework</label>' +
           '<div class="quick-row">' +
-            '<input id="quickText" autocomplete="off" enterkeyhint="done" placeholder="Exercise 5B, friday">' +
+            '<input id="quickText" autocomplete="off" enterkeyhint="done" placeholder="physics worksheet friday">' +
             '<span class="quick-date" title="Pick a date">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>' +
               '<input id="quickDate" type="date" aria-label="Pick a due date instead">' +
             "</span>" +
           "</div>" +
-          '<div class="quick-subjects" role="radiogroup" aria-label="Subject">' + chips + "</div>" +
+          '<div class="quick-subjects" role="radiogroup" aria-label="Subject">' + subjectChips(quickSubject, null) + "</div>" +
           '<div class="quick-foot">' +
             '<p class="quick-preview" id="quickPreview" aria-live="polite"></p>' +
             '<button class="quick-add" type="submit">Add</button>' +
@@ -491,32 +474,45 @@
     const preview = document.getElementById("quickPreview");
     let pickedDate = null;
 
+    // What we understand right now from the box, the chips and the date picker.
     function current() {
-      const read = readQuickText(text.value);
-      const subj = quickSubject || guessSubject(text.value);
-      const due = pickedDate || read.due || null;
-      return { title: read.title, subject: subj, due: due, said: read.said };
+      const read = QuickAdd.read(text.value, startOfToday());
+      const subj = quickSubject || read.subject;
+      let due = pickedDate || read.due;
+      if (!due) {                                   // no day typed: tomorrow
+        const t = startOfToday();
+        t.setDate(t.getDate() + 1);
+        due = toISODate(t);
+      }
+      return {
+        title: read.title, subject: subj, due: due,
+        dueTyped: Boolean(pickedDate || read.due),
+        reminder: read.time ? due + "T" + read.time : null,
+        guess: quickSubject ? null : read.subject,
+      };
     }
 
     function update() {
       const c = current();
-      const dueText = c.due ? friendlyDue(c.due) : "due tomorrow unless you type a day";
+      app.querySelectorAll(".quick .subject-pick").forEach(function (b) {
+        b.classList.toggle("is-guess", b.dataset.subject === c.guess);
+      });
       if (!text.value.trim()) {
-        preview.textContent = "Type what's due, then a day like \u201Ctomorrow\u201D or \u201Cfriday\u201D.";
+        preview.textContent = "Type what's due and a day, like \u201Cchem worksheet tomorrow\u201D.";
         preview.classList.remove("is-ready");
         return;
       }
-      preview.textContent = (c.subject ? subject(c.subject).name : "Pick a subject") + ", " + dueText + ".";
+      preview.textContent =
+        (c.subject ? subject(c.subject).name : "Pick a subject") + ": \u201C" + (c.title || "\u2026") + "\u201D, " +
+        friendlyDue(c.due) + (c.dueTyped ? "" : " (type a day to change)") +
+        (c.reminder ? ", reminder " + c.reminder.slice(11) : "") + ".";
       preview.classList.toggle("is-ready", Boolean(c.subject && c.title));
-      app.querySelectorAll(".subject-pick").forEach(function (b) {
-        b.classList.toggle("is-guess", !quickSubject && b.dataset.subject === c.subject);
-      });
     }
 
-    app.querySelectorAll(".subject-pick").forEach(function (b) {
+    app.querySelectorAll(".quick .subject-pick").forEach(function (b) {
       b.addEventListener("click", function () {
         const on = b.getAttribute("aria-checked") !== "true";
-        app.querySelectorAll(".subject-pick").forEach(function (o) { o.setAttribute("aria-checked", "false"); });
+        app.querySelectorAll(".quick .subject-pick").forEach(function (o) { o.setAttribute("aria-checked", "false"); });
         b.setAttribute("aria-checked", String(on));
         quickSubject = on ? b.dataset.subject : null;
         update();
@@ -532,25 +528,109 @@
       e.preventDefault();
       const c = current();
       if (!c.title) { preview.textContent = "Type what the homework is first."; text.focus(); return; }
-      if (!c.subject) { preview.textContent = "Pick a subject below."; return; }
-      let due = c.due;
-      if (!due) {
-        const t = startOfToday();
-        t.setDate(t.getDate() + 1);
-        due = toISODate(t);
-      }
-      StudyData.addHomework({ title: c.title, subject: c.subject, due: due }).then(function (created) {
-        return StudyData.getHomework().then(function (list) {
-          data.homework = list;
+      if (!c.subject) { preview.textContent = "Which subject? Tap one above."; return; }
+      StudyData.addHomework({ title: c.title, subject: c.subject, due: c.due, reminder: c.reminder }).then(function (created) {
+        quickSubject = null;
+        return refreshHomework().then(function () {
           renderHomework(created.id);
           app.firstElementChild.style.animation = "none";
-          toast("Added to " + subject(c.subject).name + ", " + friendlyDue(due) + ".");
+          toast("Added to " + subject(c.subject).name + ", " + friendlyDue(c.due) + ". Tap it to change.");
         });
       });
     });
 
     update();
   }
+
+  // ---------------------------------------------------------------------------
+  // Edit one homework item (slide-up panel)
+  // ---------------------------------------------------------------------------
+  function openHomeworkSheet(id) {
+    const h = data.homework.find(function (x) { return x.id === id; });
+    if (!h) return;
+    openSheet(
+      '<h2 id="sheetTitle">Edit homework</h2>' +
+      '<form id="hwForm" novalidate>' +
+        '<div class="field"><label for="hwTitle">What to do</label><input id="hwTitle" value="' + esc(h.title) + '" autocomplete="off"></div>' +
+        '<fieldset class="field"><legend>Subject</legend><div class="subject-picks" role="radiogroup" aria-label="Subject">' + subjectChips(h.subject, null) + "</div></fieldset>" +
+        '<div class="field"><label for="hwDue">Due</label><input id="hwDue" type="date" value="' + esc(h.due) + '"></div>' +
+        '<div class="field"><label for="hwReminder">Reminder (optional)</label>' +
+          '<div class="field-row"><input id="hwReminder" type="datetime-local" value="' + esc(h.reminder || "") + '">' +
+          '<button type="button" class="mini-btn" id="hwNoReminder">None</button></div>' +
+          '<p class="field-hint">Shows a message in Study Mate at this time, if the app is open.</p></div>' +
+        '<p class="field-error" id="hwError" role="alert"></p>' +
+        '<button class="btn" type="submit">Save</button>' +
+      "</form>" +
+      '<button class="btn quiet" type="button" id="hwDone">' + (h.done ? "Mark as not done" : "Mark as done") + "</button>" +
+      '<button class="btn quiet danger" type="button" id="hwDelete">Delete</button>' +
+      '<button class="btn quiet" type="button" data-close>Cancel</button>'
+    );
+
+    let chosen = h.subject;
+    sheet.querySelectorAll(".subject-pick").forEach(function (b) {
+      b.addEventListener("click", function () {
+        sheet.querySelectorAll(".subject-pick").forEach(function (o) { o.setAttribute("aria-checked", "false"); });
+        b.setAttribute("aria-checked", "true");
+        chosen = b.dataset.subject;
+      });
+    });
+    document.getElementById("hwNoReminder").addEventListener("click", function () {
+      document.getElementById("hwReminder").value = "";
+    });
+
+    function afterChange(message) {
+      refreshHomework().then(function () {
+        closeSheet();
+        renderers[currentTab]();
+        app.firstElementChild.style.animation = "none";
+        if (message) toast(message);
+      });
+    }
+
+    document.getElementById("hwForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const title = document.getElementById("hwTitle").value.trim();
+      const due = document.getElementById("hwDue").value;
+      const reminder = document.getElementById("hwReminder").value.slice(0, 16) || null;
+      const err = document.getElementById("hwError");
+      if (!title) { err.textContent = "Write what the homework is."; return; }
+      if (!due) { err.textContent = "Pick a due date."; return; }
+      const changes = { title: title, subject: chosen, due: due, reminder: reminder };
+      if (reminder !== h.reminder) changes.reminded = false;   // a new time can remind again
+      StudyData.updateHomework(h.id, changes).then(function () { afterChange("Saved."); });
+    });
+    document.getElementById("hwDone").addEventListener("click", function () {
+      StudyData.setHomeworkDone(h.id, !h.done).then(function () { afterChange(h.done ? "Moved back to your list." : "Done. Nice work."); });
+    });
+    // Delete asks twice, so a slip of the finger can't lose homework.
+    const del = document.getElementById("hwDelete");
+    del.addEventListener("click", function () {
+      if (!del.classList.contains("is-armed")) {
+        del.classList.add("is-armed");
+        del.textContent = "Tap again to delete for good";
+        return;
+      }
+      StudyData.deleteHomework(h.id).then(function () { afterChange("Deleted \u201C" + h.title + "\u201D."); });
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reminders: while the app is open, show a message when a reminder time comes
+  // ---------------------------------------------------------------------------
+  // A web app on iPhone cannot wake itself up when it is closed, so this only
+  // works while Study Mate is open (or when you next open it).
+  function checkReminders() {
+    if (!data) return;
+    const n = new Date();
+    const now = toISODate(n) + "T" + String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0");
+    const dueNow = data.homework.filter(function (h) { return h.reminder && !h.done && !h.reminded && h.reminder <= now; });
+    if (!dueNow.length) return;
+    toast((dueNow.length === 1 ? "Reminder: " + dueNow[0].title : "Reminders: " + plural(dueNow.length, "homework item")) + ", " + dueLabel(dueNow[0].due).toLowerCase() + ".");
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    Promise.all(dueNow.map(function (h) { return StudyData.updateHomework(h.id, { reminded: true }); })).then(refreshHomework);
+  }
+  setInterval(checkReminders, 20000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkReminders(); });
 
   // ---------------------------------------------------------------------------
   // Screen: Exams countdown
@@ -787,9 +867,9 @@
     sheet.classList.remove("is-closing");
     backdrop.classList.remove("is-closing");
     sheet.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", closeSheet); });
-    const first = sheet.querySelector("input, button");
-    if (first && first.tagName === "INPUT") setTimeout(function () { first.focus(); }, 350);
-    else if (first) first.focus({ preventScroll: true });
+    // Move focus into the panel (for screen readers) without popping up the keyboard.
+    sheet.setAttribute("tabindex", "-1");
+    sheet.focus({ preventScroll: true });
   }
   function closeSheet() {
     if (sheet.hidden) return;
@@ -867,7 +947,7 @@
     });
   }
 
-  loadAll().then(show).catch(function (err) {
+  loadAll().then(function () { show(); checkReminders(); }).catch(function (err) {
     console.error(err);
     app.innerHTML =
       '<div class="view load-error"><h1 class="view-title">Your study data did not load.</h1>' +

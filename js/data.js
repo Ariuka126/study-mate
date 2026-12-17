@@ -39,14 +39,14 @@
     { id: "phys", name: "Physics",            short: "Phy",  colour: "#93C5FD" },
     { id: "chem", name: "Chemistry",          short: "Chem", colour: "#86EFAC" },
     { id: "math", name: "Maths",              short: "Math", colour: "#F9A8D4" },
-    { id: "p1",   name: "Pure Maths 1",       short: "P1",   colour: "#F9A8D4" },
+    { id: "p1",   name: "Pure Math 1",        short: "P1",   colour: "#F9A8D4" },
     { id: "s1",   name: "Statistics 1",       short: "S1",   colour: "#F0ABFC" },
     { id: "cs",   name: "Computer Science",   short: "CS",   colour: "#67E8F9" },
     { id: "gp",   name: "Global Perspectives",short: "GP",   colour: "#FDE68A" },
     { id: "ms",   name: "Mongolian script",   short: "Script", colour: "#C4B5FD",
       script: "\u182E\u1823\u1829\u182D\u1823\u182F \u182A\u1822\u1834\u1822\u182D" },
     { id: "mlang",name: "Mongolian language", short: "Mon",  colour: "#C4B5FD" },
-    { id: "hsk",  name: "Chinese",            short: "Chi",  colour: "#FCA5A5" },
+    { id: "hsk",  name: "Chinese (HSK)",      short: "Chi",  colour: "#FCA5A5" },
     { id: "eng",  name: "English",            short: "Eng",  colour: "#A5ADCB" },
     { id: "lit",  name: "Literature",         short: "Lit",  colour: "#A5ADCB" },
     { id: "soc",  name: "Social studies",     short: "Soc",  colour: "#A5ADCB" },
@@ -141,7 +141,7 @@
           subject: h.subject,
           title: h.title,
           due: dayFromToday(h.dueIn),
-          reminder: null,          // optional time like "19:30" (used from task 2 on)
+          reminder: null,          // optional reminder, like "2027-01-05T19:30"
           done: Boolean(h.done),
           created: new Date().toISOString(),
         };

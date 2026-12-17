@@ -12,7 +12,8 @@ Plain HTML, CSS and JavaScript. No frameworks and no build step.
 | `index.html` | The page itself, plus the lines that let the iPhone install it full-screen. |
 | `css/styles.css` | All colours, fonts, spacing and animations ("Aurora glass" look). |
 | `js/data.js` | **The only file that holds or saves data.** Saves everything in the browser's localStorage. Swap this later for a synced database. |
-| `tests/data.test.js` | Checks that saving, backup and dates work. Run: `TZ=Asia/Ulaanbaatar node tests/data.test.js` |
+| `js/quick-add.js` | Understands what you type in quick add ("physics worksheet friday at 7pm"). |
+| `tests/` | Checks you can run on a computer: `TZ=Asia/Ulaanbaatar node tests/data.test.js` and `TZ=Asia/Ulaanbaatar node tests/quick-add.test.js` |
 | `js/app.js` | Draws each screen and reacts to taps. Always asks `data.js` for data. |
 | `manifest.webmanifest` | Tells phones the app's name, colours and icon. |
 | `icons/` | The home-screen icon in three sizes. |
