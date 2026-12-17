@@ -388,8 +388,8 @@
     );
   }
 
-  // The subjects you can pick for homework (your own list).
-  const HOMEWORK_SUBJECTS = ["phys", "chem", "p1", "s1", "cs", "mlang", "ms", "hsk"];
+  // The subjects you can pick for homework (your own list, plus Global Perspectives).
+  const HOMEWORK_SUBJECTS = ["phys", "chem", "p1", "s1", "cs", "gp", "mlang", "ms", "hsk"];
 
   function subjectChips(selected, guess) {
     return HOMEWORK_SUBJECTS.map(function (id) {

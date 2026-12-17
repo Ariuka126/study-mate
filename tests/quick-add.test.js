@@ -27,6 +27,7 @@ const cases = [
   ["cs pseudocode linear search next week", { subject: "cs", title: "Pseudocode linear search", due: "2026-12-25" }],
   ["Chinese characters dec 1",        { subject: "hsk",  title: "Characters", due: "2027-12-01" }],
   ["physics past paper 22",           { subject: "phys", title: "Past paper 22", due: null }],
+  ["gp research log thursday",       { subject: "gp",   title: "Research log", due: "2026-12-24" }],
   ["essay at 7",                      { subject: null,   title: "Essay", time: "19:00" }],
 ];
 

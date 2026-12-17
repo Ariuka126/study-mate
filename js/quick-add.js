@@ -32,6 +32,7 @@
     { id: "s1",    find: /\b(s1|stats?|statistics)\b/i,                       strip: /^statistics\b|^stats?\b/i },
     { id: "p1",    find: /\b(p1|pure|maths?)\b/i,                             strip: /^pure maths?( 1)?\b|^maths?\b/i },
     { id: "cs",    find: /\b(cs|computer|pseudocode|programming|python)\b/i, strip: /^computer science\b|^computer\b|^cs\b/i },
+    { id: "gp",    find: /\b(gp|global)\b/i,                                strip: /^global perspectives?\b|^gp\b/i },
     { id: "hsk",   find: /\b(hsk|hskk|chinese|hanzi)\b|汉字|中文/i,           strip: /^chinese\b/i },
   ];
 
