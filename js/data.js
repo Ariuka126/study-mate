@@ -13,8 +13,7 @@
   when we read it.
 
   The very first time the app opens, the notebook is empty, so we fill it
-  with "starter data": your real 11C timetable plus some sample homework and
-  sample exam dates. Change or delete the samples whenever you like.
+  with "starter data": your real 11C timetable and nothing else.
 
   Every function returns a Promise (a value that arrives "a moment later").
   A real online database is always a moment away, so the rest of the app is
@@ -48,7 +47,7 @@
     { id: "mlang",name: "Mongolian language", short: "Mon",  colour: "#C4B5FD" },
     { id: "hsk",  name: "Chinese (HSK)",      short: "Chi",  colour: "#FCA5A5" },
     { id: "eng",  name: "English",            short: "Eng",  colour: "#A5ADCB" },
-    { id: "lit",  name: "Literature",         short: "Lit",  colour: "#A5ADCB" },
+    { id: "lit",  name: "Literature",         short: "Lit",  colour: "#D8B4FE" },
     { id: "soc",  name: "Social studies",     short: "Soc",  colour: "#A5ADCB" },
     { id: "pe",   name: "PE",                 short: "PE",   colour: "#A5ADCB" },
   ];
@@ -72,11 +71,6 @@
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() + offset);
     return toISODate(d);
-  }
-
-  // Starter dates are guesses; "sample" shows a small label until you edit them.
-  function markSamples(list) {
-    return list.map(function (x) { return Object.assign({ sample: true }, x); });
   }
 
   // A unique name for each new item, made from the time plus random letters.
@@ -120,19 +114,6 @@
       ["math", "math", "cs",   "cs",   "eng",  "eng",  "phys", "phys", "hsk",   "hsk"  ], // Friday
     ];
 
-    // SAMPLE homework. dueIn = days from the day you first open the app.
-    const homeworkSeed = [
-      { subject: "p1",   title: "Exercise 4C, circular measure",      dueIn: 0 },
-      { subject: "phys", title: "Write up the resistivity practical", dueIn: -1 },
-      { subject: "chem", title: "Enthalpy changes worksheet",         dueIn: 1 },
-      { subject: "ms",   title: "Copy 20 words in Mongolian script",  dueIn: 1 },
-      { subject: "phys", title: "Past paper 22, questions 1 to 4",    dueIn: 2 },
-      { subject: "hsk",  title: "HSK 4 lesson 7 vocabulary",          dueIn: 3 },
-      { subject: "s1",   title: "Permutations practice set",          dueIn: 4 },
-      { subject: "cs",   title: "Trace table for bubble sort",        dueIn: 6, done: true },
-      { subject: "chem", title: "Read chapter 9, reaction kinetics",  dueIn: 9 },
-    ];
-
     return {
       version: DATA_VERSION,
       periods: periods,
@@ -140,40 +121,10 @@
         return day.map(function (id) { return id ? { subject: id, room: rooms[id] } : null; });
       }),
       afterSchool: { start: "16:30", place: "Library", label: "Homework time" },
-      homework: homeworkSeed.map(function (h) {
-        return {
-          id: newId(),
-          subject: h.subject,
-          title: h.title,
-          due: dayFromToday(h.dueIn),
-          reminder: null,          // optional reminder, like "2027-01-05T19:30"
-          done: Boolean(h.done),
-          created: new Date().toISOString(),
-        };
-      }),
-      // SAMPLE exam dates (marked sample: true). Replace them with your real dates later.
-      exams: markSamples([
-        { id: "hsk4",   subject: "hsk",  name: "HSK 4",                     date: "2027-03-20" },
-        { id: "csca",   subject: null,   name: "CSCA",                      date: "2027-04-17" },
-        { id: "cs-1",   subject: "cs",   name: "Computer Science, Paper 1", date: "2027-05-10" },
-        { id: "phys-1", subject: "phys", name: "Physics, Paper 1",          date: "2027-05-13" },
-        { id: "p1-1",   subject: "p1",   name: "Pure Maths 1, Paper 1",     date: "2027-05-18" },
-        { id: "chem-2", subject: "chem", name: "Chemistry, Paper 2",        date: "2027-05-21" },
-        { id: "cs-2",   subject: "cs",   name: "Computer Science, Paper 2", date: "2027-05-25" },
-        { id: "phys-2", subject: "phys", name: "Physics, Paper 2",          date: "2027-06-02" },
-        { id: "s1-5",   subject: "s1",   name: "Statistics 1, Paper 5",     date: "2027-06-08" },
-      ]),
-      // SAMPLE scholarship deadlines (China). Replace with the real ones.
-      // University application "windows" are an open date and a close date.
-      deadlines: markSamples([
-        { id: "hit-email",  name: "Send the email to HIT",       date: "2027-01-08" },
-        { id: "hskk",       name: "HSKK results come out",       date: "2027-01-22" },
-        { id: "heu-open",   name: "HEU applications open",       date: "2027-02-01" },
-        { id: "csca-reg",   name: "CSCA registration closes",    date: "2027-02-26" },
-        { id: "hit-open",   name: "HIT applications open",       date: "2027-03-01" },
-        { id: "heu-close",  name: "HEU applications close",      date: "2027-04-30" },
-        { id: "hit-close",  name: "HIT applications close",      date: "2027-05-15" },
-      ]),
+      // These start empty. Everything in them is something YOU typed.
+      homework: [],                // { id, subject, title, due, minutes, reminder, done, doneAt }
+      exams: [],                   // exams and class tests: { id, subject, name, date }
+      deadlines: [],               // scholarship dates: { id, name, date }
       // Pomodoro settings, in minutes. "sound" turns the end-of-session chime on.
       timerSettings: { focus: 25, shortBreak: 5, longBreak: 15, sound: true },
       // Finished focus sessions: { start, at, minutes, taskId, subject, title }.
@@ -181,6 +132,50 @@
       // The Pomodoro clock itself, so it survives the app being closed.
       timerState: null,
       lastBackup: null,            // when you last exported a backup
+
+      // ---- Phase 3: tonight's plan, scores, habits ----
+      prefs: {
+        bed: "00:00",              // when you want to be asleep
+        nap: 25,                   // minutes, 0 for no nap
+        chores: 60,                // minutes, 0 for none
+        focus: ["phys", "math", "cs"],   // the subjects you find hardest
+        breakFrom: null, breakTo: null,  // school holiday, first and last day
+        olympiadDays: [],          // days with 7:00 chemistry prep, Monday = 0
+      },
+      nights: {},                  // by date: { dayType, checks: { lit: "none" }, done: { key: { at, subject } } }
+      sleep: {},                   // by date: { bed: "23:50", wake: "06:40" } or { none: true }
+      scores: [],                  // { id, subject, name, got, max, date }
+      mistakes: [],                // { id, subject, text, level, next, learned }
+      habits: [
+        { id: "sleep", name: "In bed on time", auto: "sleep" },
+        { id: "check", name: "Checked every subject for homework", auto: "check" },
+        { id: "phone", name: "Phone in another room while studying" },
+      ],
+      habitLog: {},                // by date: { phone: true }
+      goals: {},                   // by the week's Monday: [{ id, text, done }]
+      sent: {},                    // calendar alerts you have already exported
+    };
+  }
+
+  // ---- The old example data -------------------------------------------------
+  // Earlier versions of the app started with invented homework and guessed
+  // dates. If they are still in your data, they would end up in your plan, so
+  // the app offers to remove exactly these and nothing you typed yourself.
+  const OLD_HOMEWORK = [
+    "Exercise 4C, circular measure", "Write up the resistivity practical", "Enthalpy changes worksheet",
+    "Copy 20 words in Mongolian script", "Past paper 22, questions 1 to 4", "HSK 4 lesson 7 vocabulary",
+    "Permutations practice set", "Trace table for bubble sort", "Read chapter 9, reaction kinetics",
+  ];
+  function findExamples() {
+    // Homework added in this version has "minutes"; the examples never did.
+    // All nine were created in the same moment, the first time the app opened.
+    // If you type the same title later, it has a different time and is kept.
+    const old = store.homework.filter(function (h) { return h.minutes === undefined && OLD_HOMEWORK.indexOf(h.title) >= 0; });
+    const first = old.map(function (h) { return h.created || ""; }).sort()[0] || "";
+    const born = new Date(first).getTime();
+    return {
+      homework: old.filter(function (h) { return Math.abs(new Date(h.created).getTime() - born) < 2000; }),
+      dates: store.exams.concat(store.deadlines).filter(function (x) { return x.sample; }),
     };
   }
 
@@ -238,21 +233,136 @@
     ["periods", "timetable", "afterSchool", "timerSettings"].forEach(function (k) {
       if (d[k] === undefined) d[k] = base[k];
     });
-    ["homework", "exams", "deadlines", "studyLog"].forEach(function (k) {
+    ["homework", "exams", "deadlines", "studyLog", "scores", "mistakes"].forEach(function (k) {
       if (!Array.isArray(d[k])) d[k] = [];
     });
     d.timerSettings = Object.assign({}, base.timerSettings, d.timerSettings);
-    d.homework.forEach(function (h) { if (h.reminder === undefined) h.reminder = null; });
+    ["nights", "sleep", "habitLog", "goals", "sent"].forEach(function (k) {
+      if (!isPlain(d[k])) d[k] = {};
+    });
+    if (!Array.isArray(d.habits)) d.habits = base.habits;
+    d.prefs = Object.assign({}, base.prefs, isPlain(d.prefs) ? d.prefs : {});
     if (d.lastBackup === undefined) d.lastBackup = null;
     if (d.timerState === undefined) d.timerState = null;
     d.version = DATA_VERSION;
-    return d;
+    return clean(d, base);
   }
+
+  function isPlain(x) { return Boolean(x) && typeof x === "object" && !Array.isArray(x); }
 
   // Checks that something really is Study Mate data. Returns a short problem
   // description, or "" if it looks fine. Used for saves and for backups.
   const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-  const HHMM = /^\d{2}:\d{2}$/;
+  const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const LISTS = ["homework", "exams", "deadlines", "studyLog", "scores", "mistakes", "habits"];
+
+  // Turns anything into a real date like "2027-01-05". A slip like
+  // "20277-01-05" becomes 2027. If nothing can be read, it becomes today, so
+  // the homework itself is never lost because of one wrong key.
+  function fixDate(x) {
+    const m = /^(\d{4})\d*-(\d{2})-(\d{2})$/.exec(String(x));
+    const text = m ? m[1] + "-" + m[2] + "-" + m[3] : "";
+    const d = new Date(text + "T00:00:00");
+    return m && !isNaN(d) && toISODate(d) === text ? text : dayFromToday(0);
+  }
+  function num(x, fallback) { const n = Number(x); return x !== null && x !== "" && isFinite(n) ? n : fallback; }
+  function text(x) { return x === null || x === undefined ? "" : String(x); }
+  function moment(x) { const d = new Date(x); return x && !isNaN(d) ? d.toISOString() : null; }
+
+  // Makes sure every saved thing has the type the app expects. Runs on your
+  // own save and on every imported backup, so a damaged or hand-made file
+  // cannot break a screen.
+  function clean(d, base) {
+    const known = subjects.map(function (s) { return s.id; });
+    function sub(x) { return known.indexOf(x) >= 0 ? x : null; }
+    function each(name, fix) {
+      const seen = {};
+      d[name] = d[name].filter(isPlain).map(function (x) {
+        x.id = text(x.id) || newId();
+        if (seen[x.id]) x.id = newId();
+        seen[x.id] = true;
+        fix(x);
+        return x;
+      });
+    }
+    d.periods.forEach(function (p) { if (p.after !== undefined) p.after = text(p.after); });
+    d.timetable = d.timetable.map(function (day) {
+      return d.periods.map(function (p, i) {
+        const l = day[i];
+        return isPlain(l) && sub(l.subject) ? { subject: l.subject, room: text(l.room) } : null;
+      });
+    });
+    each("homework", function (h) {
+      h.subject = sub(h.subject); h.title = text(h.title) || "Homework"; h.due = fixDate(h.due); h.done = Boolean(h.done);
+      h.reminder = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(h.reminder) ? h.reminder.slice(0, 16) : null;
+      h.doneAt = moment(h.doneAt);
+      if (h.minutes !== undefined) h.minutes = Math.max(5, Math.min(300, num(h.minutes, 25)));
+    });
+    ["exams", "deadlines"].forEach(function (k) {
+      each(k, function (x) { x.name = text(x.name) || "Date"; x.date = fixDate(x.date); x.subject = sub(x.subject); x.sample = Boolean(x.sample); });
+    });
+    each("scores", function (x) {
+      x.subject = sub(x.subject) || "math"; x.name = text(x.name) || "Test"; x.date = fixDate(x.date);
+      x.max = num(x.max, 100) > 0 ? num(x.max, 100) : 100; x.got = Math.max(0, num(x.got, 0));
+    });
+    each("mistakes", function (x) {
+      x.subject = sub(x.subject) || "math"; x.text = text(x.text); x.next = fixDate(x.next);
+      x.level = Math.max(0, Math.floor(num(x.level, 0))); x.learned = Boolean(x.learned);
+    });
+    each("habits", function (x) { x.name = text(x.name) || "Habit"; if (x.auto !== "sleep" && x.auto !== "check") delete x.auto; });
+    each("studyLog", function (x) {
+      x.at = moment(x.at) || new Date().toISOString(); x.minutes = Math.max(0, num(x.minutes, 0)); x.subject = sub(x.subject);
+      x.title = x.title ? text(x.title) : null;
+    });
+    // Things stored by date: drop anything that is not a small record.
+    ["nights", "sleep", "habitLog", "goals", "sent"].forEach(function (k) {
+      if (!isPlain(d[k])) d[k] = {};
+      if (k === "sent") return;
+      Object.keys(d[k]).forEach(function (day) {
+        const x = d[k][day];
+        if (!ISO_DATE.test(day) || (k === "goals" ? !Array.isArray(x) : !isPlain(x))) delete d[k][day];
+      });
+    });
+    Object.keys(d.nights).forEach(function (day) {
+      const n = d.nights[day];
+      if (!isPlain(n.checks)) delete n.checks;
+      if (!isPlain(n.done)) delete n.done;
+      Object.keys(n.done || {}).forEach(function (k) {
+        const x = n.done[k];
+        if (!isPlain(x)) { delete n.done[k]; return; }
+        n.done[k] = { at: num(x.at, 0), subject: sub(x.subject), title: text(x.title) };
+      });
+    });
+    Object.keys(d.sleep).forEach(function (day) {
+      const x = d.sleep[day], y = {};
+      if (x.none) y.none = true;
+      if (HHMM.test(x.bed)) y.bed = x.bed;
+      if (HHMM.test(x.wake)) y.wake = x.wake;
+      d.sleep[day] = y;
+    });
+    Object.keys(d.goals).forEach(function (w) {
+      d.goals[w] = d.goals[w].filter(isPlain).map(function (g) { return { id: text(g.id) || newId(), text: text(g.text), done: Boolean(g.done) }; });
+    });
+
+    const p = d.prefs, b = base.prefs;
+    if (!HHMM.test(p.bed)) p.bed = b.bed;
+    p.nap = Math.max(0, Math.min(60, num(p.nap, b.nap)));
+    p.chores = Math.max(0, Math.min(120, num(p.chores, b.chores)));
+    p.focus = Array.isArray(p.focus) ? p.focus.filter(sub) : b.focus;
+    p.olympiadDays = Array.isArray(p.olympiadDays) ? p.olympiadDays.filter(function (n) { return [0, 1, 2, 3, 4].indexOf(n) >= 0; }) : [];
+    if (!ISO_DATE.test(p.breakFrom) || !ISO_DATE.test(p.breakTo)) p.breakFrom = p.breakTo = null;
+
+    const t = d.timerSettings;
+    ["focus", "shortBreak", "longBreak"].forEach(function (k) { t[k] = Math.max(1, Math.min(180, num(t[k], base.timerSettings[k]))); });
+    t.sound = Boolean(t.sound);
+    const s = d.timerState;
+    const good = isPlain(s) && ["focus", "short", "long"].indexOf(s.phase) >= 0 && ["idle", "running", "paused"].indexOf(s.status) >= 0 &&
+      typeof s.remainingMs === "number" && s.phaseMs > 0 && typeof s.round === "number" && (s.status !== "running" || typeof s.endAt === "number") &&
+      (!s.plan || (isPlain(s.plan) && sub(s.plan.subject)));
+    if (!good) d.timerState = null;
+    d.lastBackup = moment(d.lastBackup);
+    return d;
+  }
   function checkShape(d) {
     if (!d || typeof d !== "object") return "it is not Study Mate data";
     if (typeof d.version !== "number") return "it has no version number";
@@ -266,15 +376,8 @@
     for (let i = 0; i < 5; i++) {
       if (!Array.isArray(d.timetable[i])) return "a timetable day is missing";
     }
-    const lists = { homework: "due", exams: "date", deadlines: "date" };
-    for (const name in lists) {
-      if (d[name] === undefined) continue;
-      if (!Array.isArray(d[name])) return "the " + name + " list is broken";
-      for (let i = 0; i < d[name].length; i++) {
-        const item = d[name][i];
-        if (!item || typeof item.id !== "string") return "an item in " + name + " has no id";
-        if (!ISO_DATE.test(item[lists[name]])) return "a date in " + name + " is not like 2027-03-20";
-      }
+    for (let i = 0; i < LISTS.length; i++) {
+      if (d[LISTS[i]] !== undefined && !Array.isArray(d[LISTS[i]])) return "the " + LISTS[i] + " list is broken";
     }
     return "";
   }
@@ -285,8 +388,9 @@
   }
 
   // Shared helpers for the lists (homework, exams, deadlines, study log).
+  function fixDates(x) { ["due", "date", "next"].forEach(function (k) { if (x[k] !== undefined) x[k] = fixDate(x[k]); }); return x; }
   function addTo(listName, fields, defaults) {
-    const item = Object.assign({ id: newId() }, defaults, fields);
+    const item = fixDates(Object.assign({ id: newId() }, defaults, fields));
     store[listName].push(item);
     save();
     return answer(item);
@@ -295,6 +399,7 @@
     const found = store[listName].find(function (x) { return x.id === id; });
     if (!found) return answer(null);
     Object.keys(changes).forEach(function (k) { if (k !== "id") found[k] = changes[k]; });
+    fixDates(found);
     save();
     return answer(found);
   }
@@ -303,6 +408,11 @@
     store[listName] = store[listName].filter(function (x) { return x.id !== id; });
     save();
     return answer(store[listName].length < before);
+  }
+
+  function nightOf(day) {
+    if (!isPlain(store.nights[day])) store.nights[day] = {};
+    return store.nights[day];
   }
 
   // Checks a backup file's text WITHOUT changing anything.
@@ -322,6 +432,18 @@
   }
 
   store = load();
+
+  // Study Mate open in two windows on the computer: when the other window
+  // saves, take its newer data instead of overwriting it with ours.
+  if (window.addEventListener) {
+    window.addEventListener("storage", function (e) {
+      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      try {
+        const parsed = JSON.parse(e.newValue);
+        if (!checkShape(parsed)) { store = upgrade(parsed); if (window.StudyData.onOutsideChange) window.StudyData.onOutsideChange(); }
+      } catch (err) { /* ignore a half-written save */ }
+    });
+  }
 
   // Ask the browser to treat our data as important and not clear it to save
   // space. Browsers may say no; that is fine, it just means "best effort".
@@ -351,11 +473,13 @@
     getHomework: function () { return answer(store.homework); },
     addHomework: function (item) {
       return addTo("homework", {
-        subject: item.subject, title: item.title, due: item.due, reminder: item.reminder || null,
+        subject: item.subject, title: item.title, due: item.due, reminder: item.reminder || null, minutes: item.minutes || 25,
       }, { done: false, created: new Date().toISOString() });
     },
     updateHomework: function (id, changes) { return updateIn("homework", id, changes); },
-    setHomeworkDone: function (id, done) { return updateIn("homework", id, { done: Boolean(done) }); },
+    setHomeworkDone: function (id, done) { 
+      return updateIn("homework", id, { done: Boolean(done), doneAt: done ? new Date().toISOString() : null });
+    },
     deleteHomework: function (id) { return removeFrom("homework", id); },
 
     // ---- Exams and deadlines ----
@@ -387,6 +511,64 @@
       return addTo("studyLog", session, { at: new Date().toISOString() });
     },
 
+    // ---- Tonight, sleep, scores, mistakes, habits, goals ----
+    // Everything the planner needs, in one go.
+    getPlanner: function () {
+      const out = {};
+      ["prefs", "nights", "sleep", "scores", "mistakes", "habits", "habitLog", "goals", "sent"].forEach(function (k) { out[k] = store[k]; });
+      return answer(out);
+    },
+    savePrefs: function (changes) { Object.assign(store.prefs, changes); save(); return answer(store.prefs); },
+
+    setDayType: function (day, dayType) { nightOf(day).dayType = dayType; save(); return answer(true); },
+    // how: "none" (no homework) or "added". null asks again.
+    setCheck: function (day, subject, how) {
+      const n = nightOf(day);
+      n.checks = n.checks || {};
+      if (how) n.checks[subject] = how; else delete n.checks[subject];
+      save(); return answer(true);
+    },
+    // info: { at (minutes), subject, title } or null to untick.
+    setPlanDone: function (day, key, info) {
+      const n = nightOf(day);
+      n.done = n.done || {};
+      if (info) n.done[key] = info; else delete n.done[key];
+      save(); return answer(true);
+    },
+    saveSleep: function (day, changes) {
+      if (changes) store.sleep[day] = Object.assign({}, changes.none ? {} : store.sleep[day], changes);
+      else delete store.sleep[day];
+      save(); return answer(store.sleep[day]);
+    },
+
+    addScore: function (x) { return addTo("scores", x, {}); },
+    updateScore: function (id, changes) { return updateIn("scores", id, changes); },
+    deleteScore: function (id) { return removeFrom("scores", id); },
+    addMistake: function (x) { return addTo("mistakes", x, { level: 0, learned: false }); },
+    updateMistake: function (id, changes) { return updateIn("mistakes", id, changes); },
+    deleteMistake: function (id) { return removeFrom("mistakes", id); },
+
+    addHabit: function (name) { return addTo("habits", { name: name }, {}); },
+    deleteHabit: function (id) { return removeFrom("habits", id); },
+    setHabit: function (day, id, on) {
+      store.habitLog[day] = store.habitLog[day] || {};
+      if (on) store.habitLog[day][id] = true; else delete store.habitLog[day][id];
+      save(); return answer(true);
+    },
+    saveGoals: function (monday, list) { store.goals[monday] = list; save(); return answer(list); },
+    markSent: function (marks) { Object.assign(store.sent, marks); save(); return answer(true); },
+
+    getExamples: function () { return answer(findExamples()); },
+    removeExamples: function () {
+      const found = findExamples();
+      const ids = found.homework.concat(found.dates).map(function (x) { return x.id; });
+      function keep(x) { return ids.indexOf(x.id) < 0; }
+      store.homework = store.homework.filter(keep);
+      store.exams = store.exams.filter(keep);
+      store.deadlines = store.deadlines.filter(keep);
+      save(); return answer(ids.length);
+    },
+
     // ---- Backup ----
     // Makes the backup file's text and a file name like
     // "study-mate-backup-2026-12-17.json".
@@ -407,6 +589,8 @@
     // Replaces ALL your data with the backup.
     importBackup: function (text) {
       return checkBackup(text).then(function () {
+        // Keep what you had, in case the backup was the wrong file.
+        try { window.localStorage.setItem(STORAGE_KEY + ".before-import", JSON.stringify(store)); } catch (err) { /* no room: go on */ }
         store = upgrade(JSON.parse(text));
         save();
         return answer(true);

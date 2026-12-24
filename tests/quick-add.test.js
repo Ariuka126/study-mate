@@ -28,6 +28,12 @@ const cases = [
   ["Chinese characters dec 1",        { subject: "hsk",  title: "Characters", due: "2027-12-01" }],
   ["physics past paper 22",           { subject: "phys", title: "Past paper 22", due: null }],
   ["gp research log thursday",       { subject: "gp",   title: "Research log", due: "2026-12-24" }],
+  ["literature read chapter 4 tuesday", { subject: "lit", title: "Read chapter 4", due: "2026-12-22" }],
+  ["mongolian literature essay",      { subject: "lit",   title: "Essay", due: null }],
+  ["уран зохиол дүгнэлт бичих маргааш", { subject: "lit", title: "Дүгнэлт бичих", due: "2026-12-19" }],
+  ["монгол бичиг 20 үг лхагва",       { subject: "ms",    title: "20 үг", due: "2026-12-23" }],
+  ["монгол хэл дасгал 5 баасан гараг", { subject: "mlang", title: "Дасгал 5", due: "2026-12-25" }],
+  ["нийгэм илтгэл",                   { subject: "soc",   title: "Илтгэл", due: null }],
   ["essay at 7",                      { subject: null,   title: "Essay", time: "19:00" }],
 ];
 

@@ -8,8 +8,8 @@
      keeps them in a "cache" (a storage box on your phone).
   2. FETCH: every time the app asks for a file, the helper answers straight
      away from the cache. So the app opens instantly, and with no internet
-     at all. At the same time, if you are online, it quietly fetches the
-     newest version and puts that in the cache for NEXT time.
+     at all. New versions arrive all together (step 1), never file by file,
+     so an old page can never end up with a new script.
   3. ACTIVATE: when a new version of this file arrives, old caches are thrown
      away.
 
@@ -19,7 +19,7 @@
   When you change the app: bump VERSION below, so phones replace the old copy.
 */
 
-const VERSION = "v2-1";
+const VERSION = "v3-1";
 const CACHE = "study-mate-" + VERSION;
 
 // Every file the app needs to open with no internet. Paths are relative to
@@ -32,9 +32,17 @@ const FILES = [
   "./js/data.js",
   "./js/quick-add.js",
   "./js/pomodoro.js",
+  "./js/planner.js",
+  "./js/calendar.js",
+  "./js/sky.js",
   "./js/app.js",
-  "./fonts/inter-latin.woff2",
-  "./fonts/space-grotesk-latin.woff2",
+  "./js/today.js",
+  "./js/week.js",
+  "./js/progress.js",
+  "./fonts/onest-latin.woff2",
+  "./fonts/onest-cyrillic.woff2",
+  "./fonts/onest-cyrillic-ext.woff2",
+  "./fonts/unbounded-ascii.woff2",
   "./fonts/noto-sans-mongolian-subset.woff2",
   "./icons/icon-180.png",
   "./icons/icon-192.png",
@@ -45,7 +53,10 @@ const FILES = [
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE)
-      .then(function (cache) { return cache.addAll(FILES); })
+      .then(function (cache) { 
+        // "reload" skips the browser's own short memory, so nothing old slips in.
+        return cache.addAll(FILES.map(function (f) { return new Request(f, { cache: "reload" }); }));
+      })
       .then(function () { return self.skipWaiting(); })    // start using the new helper straight away
   );
 });
@@ -62,7 +73,7 @@ self.addEventListener("activate", function (event) {
   );
 });
 
-// 2. FETCH: answer from the cache first, refresh the cache in the background.
+// 2. FETCH: answer from the cache first, and from the internet if it is not there.
 self.addEventListener("fetch", function (event) {
   const request = event.request;
   // Only handle simple downloads of our own files.
@@ -72,18 +83,12 @@ self.addEventListener("fetch", function (event) {
     caches.open(CACHE).then(function (cache) {
       // ignoreSearch: "index.html?x=1" still counts as index.html.
       return cache.match(request, { ignoreSearch: true }).then(function (cached) {
-        const fresh = fetch(request).then(function (response) {
-          if (response && response.ok) cache.put(request, response.clone());
-          return response;
-        }).catch(function () {
-          // No internet. If we have nothing saved, at least show the app's page.
-          return cached || (request.mode === "navigate" ? cache.match("./index.html") : undefined);
+        if (cached) return cached;
+        return fetch(request).catch(function (err) {
+          // No internet. If you were opening the app, show its page.
+          if (request.mode === "navigate") return cache.match("./index.html");
+          throw err;
         });
-        if (cached) {
-          event.waitUntil(fresh.catch(function () {}));   // let the refresh finish in the background
-          return cached;
-        }
-        return fresh;
       });
     })
   );

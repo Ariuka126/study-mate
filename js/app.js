@@ -1,5 +1,7 @@
 /*
-  app.js — draws the screens and reacts to taps.
+  app.js — the shared parts (buttons, panels, moving between screens) and the
+  Homework, Timetable, Countdown and Timer screens. The other screens are in
+  today.js, week.js and progress.js; they use the helpers in window.StudyUI.
 
   It never stores data itself. It always asks js/data.js (StudyData),
   so the place where data is kept can change later without touching this file.
@@ -13,7 +15,7 @@
   const backdrop = document.getElementById("sheetBackdrop");
   const toastEl = document.getElementById("toast");
 
-  const TABS = ["today", "week", "homework", "exams", "timer"];
+  const TABS = ["today", "homework", "week", "timer", "exams", "scores", "habits", "timetable", "more"];
   const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -32,11 +34,9 @@
     });
   }
 
-  function startOfToday() {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }
+  // "Today" lasts until 5 in the morning, the same as in planner.js. At 00:30
+  // on Monday night, Tuesday's homework is still "due tomorrow".
+  function startOfToday() { return parseISODate(Planner.clock(new Date()).day); }
   function parseISODate(iso) {            // "2027-03-20" -> local midnight
     const parts = iso.split("-").map(Number);
     return new Date(parts[0], parts[1] - 1, parts[2]);
@@ -145,7 +145,10 @@
         const done = btn.getAttribute("aria-checked") !== "true";
         btn.setAttribute("aria-checked", String(done));
         row.classList.toggle("is-done", done);
-        StudyData.setHomeworkDone(row.dataset.id, done).then(refreshHomework);
+        StudyData.setHomeworkDone(row.dataset.id, done).then(refreshHomework).then(function () {
+          // Let the coin finish turning before Today makes a new plan.
+          if (currentTab === "today" || currentTab === "week") setTimeout(function () { if (sheet.hidden) redraw(); }, 650);
+        });
         if (done && navigator.vibrate) navigator.vibrate(8);
       });
     });
@@ -159,150 +162,6 @@
   // Ask data.js for the latest homework list.
   function refreshHomework() {
     return StudyData.getHomework().then(function (list) { data.homework = list; });
-  }
-
-  // The next day (after today) that has at least one lesson, or null.
-  function nextSchoolDay(fromIndex) {
-    for (let k = 1; k <= 7; k++) {
-      const d = (fromIndex + k) % 7;
-      if (d > 4) continue;
-      const blocks = lessonBlocks(d);
-      if (blocks.length) return { day: d, block: blocks[0] };
-    }
-    return null;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Screen: Today
-  // ---------------------------------------------------------------------------
-  function renderToday() {
-    const today = new Date();
-    const dayIndex = weekdayIndex(today);
-    const isSchoolDay = dayIndex < 5;
-    const blocks = isSchoolDay ? lessonBlocks(dayIndex) : [];
-    const now = nowMinutes();
-
-    // Homework that is overdue, due today or due tomorrow (not done yet).
-    const due = data.homework
-      .filter(function (h) { return !h.done && daysFromToday(h.due) <= 1; })
-      .sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
-    const overdue = due.filter(function (h) { return daysFromToday(h.due) < 0; });
-
-    const left = blocks.filter(function (b) { return minutes(b.end) > now; }).length;
-    let summary;
-    if (!isSchoolDay) summary = "No school today.";
-    else if (!blocks.length) summary = "No lessons today.";
-    else if (left === 0) summary = "Classes are done for today.";
-    else summary = "<strong>" + plural(left, "lesson") + "</strong> still to go.";
-    summary += " <strong>" + plural(due.length - overdue.length, "thing") + "</strong> due by tomorrow" +
-      (overdue.length ? ', <strong class="is-late">' + overdue.length + " overdue</strong>." : ".");
-
-    let lessonsHtml = "";
-    if (!blocks.length) {
-      const next = nextSchoolDay(dayIndex);
-      lessonsHtml =
-        '<div class="empty"><p class="empty-lead">' + (isSchoolDay ? "No lessons today." : "A free day.") + "</p>" +
-        (next
-          ? "<p>" + DAY_NAMES[next.day] + " starts with " + esc(subject(next.block.subject).name) + " at " + next.block.start + ".</p>"
-          : '<p>Your timetable is empty. <a href="#week">Add your lessons</a>.</p>') +
-        "</div>";
-    } else {
-      lessonsHtml = '<ul class="lessons">';
-      blocks.forEach(function (b, i) {
-        const s = subject(b.subject);
-        const start = minutes(b.start), end = minutes(b.end);
-        const isNow = now >= start && now < end;
-        const isPast = now >= end;
-        const pct = isNow ? Math.round(((now - start) / (end - start)) * 100) : 0;
-        const prev = blocks[i - 1];
-        if (prev && data.periods[prev.lastIndex].after) {
-          lessonsHtml += '<li class="gap-row">' + esc(data.periods[prev.lastIndex].after) + "</li>";
-        }
-        lessonsHtml +=
-          "<li>" +
-          '<button class="lesson' + (isNow ? " is-now" : "") + (isPast ? " is-past" : "") + '" style="--c:' + s.colour + '" data-day="' + b.day + '" data-first="' + b.firstIndex + '">' +
-            '<span class="lesson-time"><b>' + b.start + "</b>" + b.end + "</span>" +
-            '<span class="lesson-rule"></span>' +
-            "<span>" +
-              '<span class="lesson-name">' + esc(s.name) + (isNow ? '<span class="now-tag">Now</span>' : "") + "</span><br>" +
-              '<span class="lesson-meta">' + esc(b.room) + (b.span > 1 ? ", double lesson" : "") + "</span>" +
-              (isNow ? '<span class="lesson-progress" style="--p:' + pct + '%"></span>' : "") +
-            "</span>" +
-            (s.script ? '<span class="lesson-script" lang="mn-Mong">' + s.script + "</span>" : "<span></span>") +
-          "</button></li>";
-      });
-      const a = data.afterSchool;
-      const aNow = now >= minutes(a.start) && now < minutes(a.start) + 120;
-      lessonsHtml +=
-        '<li><div class="lesson is-after' + (aNow ? " is-now" : "") + '">' +
-          '<span class="lesson-time"><b>' + a.start + "</b>after school</span>" +
-          '<span class="lesson-rule"></span>' +
-          '<span><span class="lesson-name">' + esc(a.label) + (aNow ? '<span class="now-tag">Now</span>' : "") + "</span><br>" +
-          '<span class="lesson-meta">' + esc(a.place) + "</span></span><span></span>" +
-        "</div></li>";
-      lessonsHtml += "</ul>";
-    }
-
-    // Group the list: Overdue (highlighted), Today, Tomorrow.
-    let dueHtml = "";
-    [
-      { label: "Overdue",  late: true, test: function (n) { return n < 0; } },
-      { label: "Today",    test: function (n) { return n === 0; } },
-      { label: "Tomorrow", test: function (n) { return n === 1; } },
-    ].forEach(function (g) {
-      const items = due.filter(function (h) { return g.test(daysFromToday(h.due)); });
-      if (!items.length) return;
-      dueHtml += '<p class="due-group' + (g.late ? " is-late" : "") + '">' + g.label + "</p>" +
-        '<ul class="tasks' + (g.late ? " is-overdue" : "") + '">' + items.map(function (h) { return taskRow(h); }).join("") + "</ul>";
-    });
-    if (!due.length) {
-      dueHtml = data.homework.length
-        ? '<div class="empty"><p class="empty-lead">Nothing due today or tomorrow.</p><p>Enjoy the quiet, or get ahead on something.</p></div>'
-        : '<div class="empty"><p class="empty-lead">No homework yet.</p><p><a href="#homework">Add your first one</a> in Homework.</p></div>';
-    }
-
-    app.innerHTML =
-      '<div class="view">' +
-        '<header class="journal" id="journal">' +
-          '<p class="journal-weekday">' + DAY_NAMES[dayIndex] + "</p>" +
-          '<h1 class="journal-date"><span class="journal-day">' + today.getDate() + '</span><span class="journal-month">' +
-            today.toLocaleDateString("en-GB", { month: "long" }) + "</span></h1>" +
-          '<p class="journal-summary">' + summary + "</p>" +
-        "</header>" +
-        '<h2 class="section-title">Classes</h2>' + lessonsHtml +
-        '<h2 class="section-title">Due soon <a class="section-link" href="#homework">All homework</a></h2>' + dueHtml +
-        backupRowHtml() +
-      "</div>";
-
-    wireTilt(document.getElementById("journal"));
-    wireBackupRow(app);
-    wireChecks(app);
-    wireLessonButtons(app);
-  }
-
-  // The journal page leans toward your finger, like a card in your hand.
-  function wireTilt(el) {
-    if (!el || reduceMotion) return;
-    function move(e) {
-      const r = el.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5;
-      const y = (e.clientY - r.top) / r.height - 0.5;
-      el.classList.add("is-tilting");
-      el.style.setProperty("--ry", (x * 16).toFixed(2) + "deg");
-      el.style.setProperty("--rx", (-y * 12).toFixed(2) + "deg");
-      el.style.setProperty("--mx", ((x + 0.5) * 100).toFixed(1) + "%");
-      el.style.setProperty("--my", ((y + 0.5) * 100).toFixed(1) + "%");
-    }
-    function reset() {
-      el.classList.remove("is-tilting");
-      el.style.setProperty("--rx", "0deg");
-      el.style.setProperty("--ry", "0deg");
-    }
-    el.addEventListener("pointerdown", move);
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", reset);
-    el.addEventListener("pointercancel", reset);
-    el.addEventListener("pointerleave", reset);
   }
 
   // ---------------------------------------------------------------------------
@@ -376,10 +235,9 @@
 
     app.innerHTML =
       '<div class="view">' +
-        '<header class="view-head has-action"><h1 class="view-title">Timetable</h1><p class="view-sub">Class 11C, the same every week. Tap a lesson for details.</p>' +
+        '<header class="view-head has-action"><h1 class="view-title">Timetable</h1><p class="view-sub">Class 11C, second term. Tap a lesson for details.</p>' +
           '<button class="head-btn" id="editTimetable" type="button">Edit</button></header>' +
         '<div class="week-wrap">' + html + "</div>" +
-        '<p class="after-note">From ' + data.afterSchool.start + ": " + esc(data.afterSchool.label.toLowerCase()) + " in the " + esc(data.afterSchool.place.toLowerCase()) + ".</p>" +
         '<ul class="legend">' + legend + "</ul>" +
       "</div>";
 
@@ -527,8 +385,9 @@
     drawDay();
   }
 
-  // The subjects you can pick for homework (your own list, plus Global Perspectives).
-  const HOMEWORK_SUBJECTS = ["phys", "chem", "p1", "s1", "cs", "gp", "mlang", "ms", "hsk"];
+  // The subjects you can pick. The three Mongolian ones come first, because
+  // those are the easiest to forget.
+  const HOMEWORK_SUBJECTS = ["mlang", "lit", "ms", "math", "p1", "s1", "phys", "chem", "cs", "gp", "eng", "hsk", "soc"];
 
   function subjectChips(selected, guess) {
     return HOMEWORK_SUBJECTS.map(function (id) {
@@ -587,10 +446,10 @@
         '<form class="quick" id="quick" novalidate>' +
           '<label class="visually-hidden" for="quickText">New homework</label>' +
           '<div class="quick-row">' +
-            '<input id="quickText" autocomplete="off" enterkeyhint="done" placeholder="physics worksheet friday">' +
+            '<input id="quickText" autocomplete="off" enterkeyhint="done" placeholder="literature essay friday">' +
             '<span class="quick-date" title="Pick a date">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>' +
-              '<input id="quickDate" type="date" aria-label="Pick a due date instead">' +
+              '<input id="quickDate" type="date" max="9999-12-31" aria-label="Pick a due date instead">' +
             "</span>" +
           "</div>" +
           '<div class="quick-subjects" role="radiogroup" aria-label="Subject">' + subjectChips(quickSubject, null) + "</div>" +
@@ -599,11 +458,13 @@
             '<button class="quick-add" type="submit">Add</button>' +
           "</div>" +
         "</form>" +
+        alertsRowHtml() +
         html +
       "</div>";
 
     wireChecks(app);
     wireQuickAdd();
+    wireAlertsRow(app);
   }
 
   function wireQuickAdd() {
@@ -618,14 +479,11 @@
       const read = QuickAdd.read(text.value, startOfToday());
       const subj = quickSubject || read.subject;
       let due = pickedDate || read.due;
-      if (!due) {                                   // no day typed: tomorrow
-        const t = startOfToday();
-        t.setDate(t.getDate() + 1);
-        due = toISODate(t);
-      }
+      const auto = !due && subj ? Planner.nextLesson(subj, toISODate(startOfToday()), data.timetable, data.prefs) : null;
+      if (!due) due = auto || Planner.addDays(toISODate(startOfToday()), 1);   // no day typed: your next lesson
       return {
         title: read.title, subject: subj, due: due,
-        dueTyped: Boolean(pickedDate || read.due),
+        dueTyped: Boolean(pickedDate || read.due), dueAuto: Boolean(auto),
         reminder: read.time ? due + "T" + read.time : null,
         guess: quickSubject ? null : read.subject,
       };
@@ -637,13 +495,13 @@
         b.classList.toggle("is-guess", b.dataset.subject === c.guess);
       });
       if (!text.value.trim()) {
-        preview.textContent = "Type what's due and a day, like \u201Cchem worksheet tomorrow\u201D.";
+        preview.textContent = "Without a day, it is due at your next lesson. Mongolian works too: \u201Cуран зохиол дүгнэлт\u201D.";
         preview.classList.remove("is-ready");
         return;
       }
       preview.textContent =
         (c.subject ? subject(c.subject).name : "Pick a subject") + ": \u201C" + (c.title || "\u2026") + "\u201D, " +
-        friendlyDue(c.due) + (c.dueTyped ? "" : " (type a day to change)") +
+        friendlyDue(c.due) + (c.dueTyped ? "" : c.dueAuto ? " (your next lesson)" : " (type a day to change)") +
         (c.reminder ? ", reminder " + c.reminder.slice(11) : "") + ".";
       preview.classList.toggle("is-ready", Boolean(c.subject && c.title));
     }
@@ -691,6 +549,100 @@
     return total ? '<p class="field-hint studied">Studied for this with the timer: <b>' + fmtMinutes(total) + "</b>.</p>" : "";
   }
 
+  // "How long will it take?" as four buttons.
+  function minutesField(value) {
+    return '<fieldset class="field"><legend>How long will it take?</legend><div class="minute-picks" role="radiogroup" aria-label="Minutes">' +
+      [15, 25, 50, 90].map(function (m) {
+        return '<button type="button" class="minute-pick" role="radio" data-min="' + m + '" aria-checked="' + (m === value) + '">' + m + " min</button>";
+      }).join("") + "</div></fieldset>";
+  }
+  function wireMinutes() {
+    const all = sheet.querySelectorAll(".minute-pick");
+    all.forEach(function (b) {
+      b.addEventListener("click", function () { all.forEach(function (o) { o.setAttribute("aria-checked", String(o === b)); }); });
+    });
+  }
+  function pickedMinutes() {
+    const on = sheet.querySelector('.minute-pick[aria-checked="true"]');
+    return on ? Number(on.dataset.min) : 25;
+  }
+
+  // Add homework in a panel, with the subject already chosen. Used by the
+  // after-school question and by the days in the Week screen.
+  // options: { subject, due, onAdded }
+  function openAddSheet(options) {
+    let chosen = options.subject || null;
+    const today = Planner.clock(new Date()).day;
+    function lessonAfter(s) { return s ? Planner.nextLesson(s, today, data.timetable, data.prefs) : null; }
+    openSheet(
+      '<h2 id="sheetTitle">' + (options.subject ? esc(subject(options.subject).name) + " homework" : "Add homework") + "</h2>" +
+      '<form id="addForm" novalidate>' +
+        '<div class="field"><label for="aTitle">What to do</label><input id="aTitle" autocomplete="off" enterkeyhint="done"></div>' +
+        (options.subject ? "" : '<fieldset class="field"><legend>Subject</legend><div class="subject-picks" role="radiogroup" aria-label="Subject">' + subjectChips(null, null) + "</div></fieldset>") +
+        '<div class="field"><label for="aDue">Due</label><input id="aDue" type="date" max="9999-12-31" value="' + esc(options.due || lessonAfter(chosen) || Planner.addDays(today, 1)) + '">' +
+          (options.due ? "" : '<p class="field-hint" id="aHint">Already set to your next lesson.</p>') + "</div>" +
+        minutesField(25) +
+        '<p class="field-error" id="aError" role="alert"></p>' +
+        '<button class="btn" type="submit">Add</button>' +
+      "</form>" +
+      '<button class="btn quiet" type="button" data-close>Cancel</button>'
+    );
+    wireMinutes();
+    sheet.querySelectorAll(".subject-pick").forEach(function (b) {
+      b.addEventListener("click", function () {
+        sheet.querySelectorAll(".subject-pick").forEach(function (o) { o.setAttribute("aria-checked", String(o === b)); });
+        chosen = b.dataset.subject;
+        if (!options.due && lessonAfter(chosen)) document.getElementById("aDue").value = lessonAfter(chosen);
+      });
+    });
+    document.getElementById("aTitle").focus();
+    document.getElementById("addForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const title = document.getElementById("aTitle").value.trim();
+      const due = document.getElementById("aDue").value;
+      const err = document.getElementById("aError");
+      if (!title) { err.textContent = "Write what the homework is."; return; }
+      if (!chosen) { err.textContent = "Pick a subject."; return; }
+      if (!due) { err.textContent = "Pick a due date."; return; }
+      StudyData.addHomework({ title: title, subject: chosen, due: due, minutes: pickedMinutes() }).then(function (h) {
+        return options.onAdded ? options.onAdded(h) : null;
+      }).then(function () { closeSheet(); return reload(); }).then(function () {
+        toast("Added, " + friendlyDue(due) + ".");
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Calendar alerts (the file itself is made in calendar.js)
+  // ---------------------------------------------------------------------------
+  function names() {
+    const n = {};
+    Object.keys(data.subjects).forEach(function (id) { n[id] = data.subjects[id].name; });
+    return n;
+  }
+  function allAlerts() { return StudyCalendar.dated(data, names(), new Date()); }
+  function newAlerts() { return StudyCalendar.unsent(allAlerts(), data.sent); }
+
+  function alertsRowHtml() {
+    const n = newAlerts().length;
+    if (!n) return "";
+    return '<button class="note-row" type="button" data-alerts>' + bellSvg +
+      "<span><b>" + plural(n, "new alert") + "</b> to put in your calendar</span><span class=\"note-go\">Send</span></button>";
+  }
+  function wireAlertsRow(root) {
+    root.querySelectorAll("[data-alerts]").forEach(function (b) { b.addEventListener("click", function () { sendAlerts(newAlerts(), "study-mate-alerts.ics"); }); });
+  }
+  function sendAlerts(events, filename) {
+    if (!events.length) { toast("Your calendar is up to date."); return; }
+    const file = new File([StudyCalendar.file(events, new Date())], filename, { type: "text/calendar" });
+    shareFile(file, "Study Mate alerts").then(function (ok) {
+      if (!ok) return;
+      const marks = {};
+      events.forEach(function (e) { marks[e.id] = StudyCalendar.mark(e); });
+      StudyData.markSent(marks).then(reload).then(function () { toast("Open the file and choose Add All."); });
+    });
+  }
+
   function openHomeworkSheet(id) {
     const h = data.homework.find(function (x) { return x.id === id; });
     if (!h) return;
@@ -699,11 +651,12 @@
       '<form id="hwForm" novalidate>' +
         '<div class="field"><label for="hwTitle">What to do</label><input id="hwTitle" value="' + esc(h.title) + '" autocomplete="off"></div>' +
         '<fieldset class="field"><legend>Subject</legend><div class="subject-picks" role="radiogroup" aria-label="Subject">' + subjectChips(h.subject, null) + "</div></fieldset>" +
-        '<div class="field"><label for="hwDue">Due</label><input id="hwDue" type="date" value="' + esc(h.due) + '"></div>' +
-        '<div class="field"><label for="hwReminder">Reminder (optional)</label>' +
-          '<div class="field-row"><input id="hwReminder" type="datetime-local" value="' + esc(h.reminder || "") + '">' +
+        '<div class="field"><label for="hwDue">Due</label><input id="hwDue" type="date" max="9999-12-31" value="' + esc(h.due) + '"></div>' +
+        minutesField(h.minutes || 25) +
+        '<div class="field"><label for="hwReminder">Alert at a special time (optional)</label>' +
+          '<div class="field-row"><input id="hwReminder" type="datetime-local" max="9999-12-31T23:59" value="' + esc(h.reminder || "") + '">' +
           '<button type="button" class="mini-btn" id="hwNoReminder">None</button></div>' +
-          '<p class="field-hint">Shows a message in Study Mate at this time, if the app is open.</p></div>' +
+          '<p class="field-hint">Normally your calendar alert is at 18:40 the evening before. Send alerts again after changing this.</p></div>' +
         studiedLine(h.id) +
         '<p class="field-error" id="hwError" role="alert"></p>' +
         '<button class="btn" type="submit">Save</button>' +
@@ -721,6 +674,7 @@
         chosen = b.dataset.subject;
       });
     });
+    wireMinutes();
     document.getElementById("hwNoReminder").addEventListener("click", function () {
       document.getElementById("hwReminder").value = "";
     });
@@ -742,7 +696,7 @@
       const err = document.getElementById("hwError");
       if (!title) { err.textContent = "Write what the homework is."; return; }
       if (!due) { err.textContent = "Pick a due date."; return; }
-      const changes = { title: title, subject: chosen, due: due, reminder: reminder };
+      const changes = { title: title, subject: chosen, due: due, reminder: reminder, minutes: pickedMinutes() };
       if (reminder !== h.reminder) changes.reminded = false;   // a new time can remind again
       StudyData.updateHomework(h.id, changes).then(function () { afterChange("Saved."); });
     });
@@ -762,10 +716,10 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Reminders: while the app is open, show a message when a reminder time comes
+  // While the app is open, show a message when an alert time comes
   // ---------------------------------------------------------------------------
-  // A web app on iPhone cannot wake itself up when it is closed, so this only
-  // works while Study Mate is open (or when you next open it).
+  // A web app on iPhone cannot ring when it is closed. For that, the alerts go
+  // into your calendar (see calendar.js).
   function checkReminders() {
     if (!data) return;
     const n = new Date();
@@ -799,7 +753,7 @@
 
   function countdownRow(e, featuredId) {
     const isDeadline = e.kind === "deadline";
-    const colour = e.subject ? subject(e.subject).colour : (isDeadline ? "var(--lamp)" : "#A5ADCB");
+    const colour = e.subject ? subject(e.subject).colour : (isDeadline ? "var(--ember)" : "#A5ADCB");
     const daysText = e.days < 0
       ? (-e.days) + "<small>" + (e.days === -1 ? "day ago" : "days ago") + "</small>"
       : e.days + "<small>" + (e.days === 1 ? "day" : "days") + "</small>";
@@ -827,13 +781,13 @@
     const deadlines = coming.filter(function (e) { return e.kind === "deadline"; });
     const past = all.filter(function (e) { return e.days < 0; }).reverse();
     const head =
-      '<header class="view-head has-action"><h1 class="view-title">Countdown</h1>' +
-        '<p class="view-sub">Your exams and scholarship deadlines.</p>' +
+      '<header class="view-head has-action"><h1 class="view-title">Tests and deadlines</h1>' +
+        '<p class="view-sub">Tests in the next 7 days go into your plan.</p>' +
         '<button class="head-btn" id="addDate" type="button">Add</button></header>';
 
     if (!coming.length) {
       app.innerHTML = '<div class="view">' + head +
-        '<div class="empty"><p class="empty-lead">' + (all.length ? "Nothing coming up." : "No exams or deadlines yet.") + "</p>" +
+        '<div class="empty"><p class="empty-lead">' + (all.length ? "Nothing coming up." : "No tests or deadlines yet.") + "</p>" +
         "<p>Tap <b>Add</b> to start a countdown to an exam, the HSKK result, CSCA registration or a university application window.</p></div>" +
         (past.length ? pastHtml(past) : "") +
         "</div>";
@@ -861,10 +815,10 @@
         (deadlines.length
           ? '<ul class="exam-list">' + deadlines.map(function (e) { return countdownRow(e, featured.id); }).join("") + "</ul>"
           : '<div class="empty"><p>No deadlines coming up. Add the HSKK result, CSCA registration and application windows.</p></div>') +
-        '<h2 class="section-title">Exams<span class="count">' + plural(exams.length, "exam") + "</span></h2>" +
+        '<h2 class="section-title">Tests and exams<span class="count">' + plural(exams.length, "test") + "</span></h2>" +
         (exams.length
           ? '<ul class="exam-list">' + exams.map(function (e) { return countdownRow(e, featured.id); }).join("") + "</ul>"
-          : '<div class="empty"><p>No exams coming up. Tap Add when you know your dates.</p></div>') +
+          : '<div class="empty"><p>No tests coming up. Tap Add as soon as a teacher says a date.</p></div>') +
         (past.length ? pastHtml(past) : "") +
         '<p class="note">Tap a row to count down to it, then \u201CEdit this date\u201D to change it.' +
           (anySample ? " Dates marked \u201Csample\u201D are guesses until you change them." : "") + "</p>" +
@@ -898,18 +852,18 @@
 
   // Add or edit an exam or a deadline. item is null when adding.
   function openDateSheet(item) {
-    let kind = item ? item.kind : "deadline";
+    let kind = item ? item.kind : "exam";
     let chosen = item ? item.subject || null : null;
     openSheet(
       '<h2 id="sheetTitle">' + (item ? "Edit date" : "Add a date") + "</h2>" +
       '<form id="dateForm" novalidate>' +
         '<div class="kind-tabs" role="radiogroup" aria-label="Kind">' +
-          '<button type="button" class="day-tab" role="radio" data-kind="exam">Exam</button>' +
+          '<button type="button" class="day-tab" role="radio" data-kind="exam">Test or exam</button>' +
           '<button type="button" class="day-tab" role="radio" data-kind="deadline">Deadline</button>' +
         "</div>" +
         '<div class="field"><label for="dName">Name</label><input id="dName" autocomplete="off" value="' + esc(item ? item.name : "") + '" placeholder="e.g. CSCA registration closes"></div>' +
-        '<div class="field"><label for="dDate">Date</label><input id="dDate" type="date" value="' + esc(item ? item.date : "") + '"></div>' +
-        '<fieldset class="field" id="dSubjectField"><legend>Subject (optional)</legend><div class="subject-picks" role="radiogroup" aria-label="Subject">' +
+        '<div class="field"><label for="dDate">Date</label><input id="dDate" type="date" max="9999-12-31" value="' + esc(item ? item.date : "") + '"></div>' +
+        '<fieldset class="field" id="dSubjectField"><legend>Subject (needed for revision in your plan)</legend><div class="subject-picks" role="radiogroup" aria-label="Subject">' +
           subjectChips(chosen, null) + "</div></fieldset>" +
         '<p class="field-error" id="dError" role="alert"></p>' +
         '<button class="btn" type="submit">' + (item ? "Save" : "Add") + "</button>" +
@@ -921,7 +875,7 @@
     function showKind() {
       sheet.querySelectorAll("[data-kind]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.kind === kind)); b.setAttribute("aria-selected", String(b.dataset.kind === kind)); });
       document.getElementById("dSubjectField").hidden = kind !== "exam";
-      document.getElementById("dName").placeholder = kind === "exam" ? "e.g. Physics, Paper 2" : "e.g. CSCA registration closes";
+      document.getElementById("dName").placeholder = kind === "exam" ? "e.g. Physics test, waves" : "e.g. CSCA registration closes";
     }
     sheet.querySelectorAll("[data-kind]").forEach(function (b) {
       b.addEventListener("click", function () { kind = b.dataset.kind; showKind(); });
@@ -941,7 +895,7 @@
         data.exams = r[0]; data.deadlines = r[1];
         if (featureId !== undefined) featuredExamId = featureId;
         closeSheet();
-        renderExams();
+        renderers[currentTab]();
         app.firstElementChild.style.animation = "none";
         toast(message);
       });
@@ -1005,13 +959,14 @@
     const minutes = Math.round(ms / 60000);
     if (minutes < 1) return Promise.resolve();
     const task = data.homework.find(function (h) { return h.id === taskId; });
+    const plan = timerState.plan;              // a revision job from tonight's plan
     return StudyData.addStudySession({
       start: new Date(endedAt - ms).toISOString(),
       at: new Date(endedAt).toISOString(),
       minutes: minutes,
       taskId: task ? task.id : null,
-      subject: task ? task.subject : null,
-      title: task ? task.title : null,
+      subject: task ? task.subject : plan ? plan.subject : null,
+      title: task ? task.title : plan ? plan.title : null,
     }).then(function () { return StudyData.getStudyLog(); }).then(function (log) { data.studyLog = log; });
   }
 
@@ -1114,13 +1069,13 @@
         "</div>" +
         '<div class="dial' + (isBreak ? " is-break" : "") + (running ? " is-running" : "") + '">' +
           '<svg viewBox="0 0 220 220" aria-hidden="true">' +
-            '<defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5EEAD4"/><stop offset="1" stop-color="#A855F7"/></linearGradient></defs>' +
+            '<defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB454"/><stop offset="1" stop-color="#F2643D"/></linearGradient></defs>' +
             '<circle class="dial-track" cx="110" cy="110" r="100"/>' +
             '<circle class="dial-ring" id="dialRing" cx="110" cy="110" r="100" stroke-dasharray="' + RING.toFixed(1) + '" stroke-dashoffset="' + (RING * (1 - rem / st.phaseMs)).toFixed(1) + '"/>' +
           "</svg>" +
           '<div class="dial-face"><div class="dial-time" id="dialTime" role="timer" aria-live="off">' + Pomodoro.clock(rem) + "</div>" +
             '<div class="dial-round">' + dots + "</div>" +
-            '<div class="dial-label">' + (linked && !isBreak ? esc(linked.title) : PHASE_NAMES[st.phase]) + "</div></div>" +
+            '<div class="dial-label">' + (!isBreak && (linked || st.plan) ? esc((linked || st.plan).title) : PHASE_NAMES[st.phase]) + "</div></div>" +
         "</div>" +
         '<div class="timer-controls">' +
           '<button type="button" class="round-btn" id="tReset" aria-label="Reset">' +
@@ -1129,9 +1084,10 @@
           '<button type="button" class="round-btn" id="tSkip" aria-label="Skip to next">' +
             '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l8 6-8 6V6ZM17.5 6v12"/></svg><span>Skip</span></button>' +
         "</div>" +
+        (linked && !linked.done || st.plan ? '<button type="button" class="btn quiet timer-done" id="tDone">Mark \u201C' + esc((linked || st.plan).title) + "\u201D as done</button>" : "") +
         '<div class="field timer-link"><label for="tTask">Studying for</label>' +
           '<select id="tTask" class="tt-subject">' +
-            '<option value="">Nothing in particular</option>' +
+            '<option value="">' + (st.plan ? esc(subject(st.plan.subject).name + ": " + st.plan.title) : "Nothing in particular") + "</option>" +
             open.map(function (h) {
               return '<option value="' + esc(h.id) + '"' + (h.id === st.taskId ? " selected" : "") + ">" + esc(subject(h.subject).name + ": " + h.title) + "</option>";
             }).join("") +
@@ -1141,7 +1097,7 @@
         '<h2 class="section-title">Today<span class="count">' + (todayTotal ? fmtMinutes(todayTotal) + " studied" : "") + "</span></h2>" +
         (todays.length
           ? '<ul class="study-log">' + todays.slice().reverse().map(function (x) {
-              return '<li style="--c:' + (x.subject ? subject(x.subject).colour : "var(--lamp)") + '"><span class="dot"></span>' +
+              return '<li style="--c:' + (x.subject ? subject(x.subject).colour : "var(--ember)") + '"><span class="dot"></span>' +
                 '<span class="log-what">' + esc(x.title || "Focus session") + "<small>Finished at " + hhmm(new Date(x.at)) + "</small></span>" +
                 '<span class="log-min">' + fmtMinutes(x.minutes) + "</span></li>";
             }).join("") + "</ul>"
@@ -1173,7 +1129,42 @@
     }, 250);
   }
 
+  // Start the timer for one job from the plan, with the length the plan gave it.
+  function startTimerFor(item) {
+    unlockAudio();
+    if (timerState.status === "running") { toast("The timer is already running."); location.hash = "#timer"; return; }
+    // A paused session still counts for the minutes you did.
+    if (timerState.status === "paused") logFocus(Pomodoro.focusedMs(timerState, Date.now()), Date.now(), timerState.taskId);
+    const ms = item.minutes * 60000;
+    timerState = Pomodoro.start(Pomodoro.fresh(data.timerSettings, {
+      round: timerState.round, phaseMs: ms, remainingMs: ms, taskId: item.homeworkId || null,
+      plan: item.homeworkId ? null : { key: item.key, subject: item.subject, title: item.title },
+    }), Date.now());
+    saveTimer();
+    location.hash = "#timer";
+  }
+
+  // Tick a job from the plan: homework is marked done, revision is noted for tonight.
+  function finishItem(item) {
+    const c = Planner.clock(new Date());
+    const job = item.homeworkId
+      ? StudyData.setHomeworkDone(item.homeworkId, true)
+      : StudyData.setPlanDone(c.day, item.key, { at: c.min, subject: item.subject, title: item.title });
+    if (navigator.vibrate) navigator.vibrate(8);
+    return job.then(reload);
+  }
+
   function wireTimer() {
+    const doneBtn = document.getElementById("tDone");
+    if (doneBtn) doneBtn.addEventListener("click", function () {
+      const item = timerState.taskId ? { homeworkId: timerState.taskId } : timerState.plan;
+      const r = Pomodoro.reset(timerState, data.timerSettings, Date.now());
+      logFocus(r.focusedMs, Date.now(), timerState.taskId).then(function () {
+        timerState = Object.assign(r.state, { taskId: null, plan: null });
+        saveTimer();
+        return finishItem(item);
+      }).then(function () { toast("Done. Nice work."); });
+    });
     document.getElementById("tStart").addEventListener("click", function () {
       unlockAudio();
       const now = Date.now();
@@ -1205,7 +1196,7 @@
       app.firstElementChild.style.animation = "none";
     });
     document.getElementById("tTask").addEventListener("change", function (e) {
-      timerState = Object.assign({}, timerState, { taskId: e.target.value || null });
+      timerState = Object.assign({}, timerState, { taskId: e.target.value || null, plan: null });
       saveTimer();
       renderTimer();
       app.firstElementChild.style.animation = "none";
@@ -1256,27 +1247,15 @@
     return "Last backup " + ago(data.lastBackup) + ".";
   }
 
-  // A quiet row at the bottom of Today. It glows when a backup is overdue.
-  function backupRowHtml() {
-    const old = !data.lastBackup || Date.now() - new Date(data.lastBackup).getTime() > 7 * 86400000;
-    const warn = StudyData.canSave() ? "" :
+  function saveWarning() {
+    return StudyData.canSave() ? "" :
       '<p class="save-warning" role="alert">This browser is not letting Study Mate save. Anything you change will be lost when you close it. Export a backup now.</p>';
-    return warn +
-      '<button class="data-row' + (old ? " is-due" : "") + '" id="backupRow" type="button">' +
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></svg>' +
-        '<span><b>Backup</b><small>' + esc(backupStatus()) + (old ? " Time to save a copy." : "") + "</small></span>" +
-      "</button>";
-  }
-
-  function wireBackupRow(root) {
-    const row = root.querySelector("#backupRow");
-    if (row) row.addEventListener("click", openBackupSheet);
   }
 
   function openBackupSheet() {
     openSheet(
       '<h2 id="sheetTitle">Backup</h2>' +
-      '<p class="sheet-text">Your homework, timetable, dates and timer settings are saved only on this phone. ' +
+      '<p class="sheet-text">Your homework, scores and habits are saved only on this device. Your phone and your computer each keep their own copy. ' +
         "iOS can clear them, for example when the phone is low on space or if you delete the app from the home screen. " +
         "Save a backup file to the Files app about once a week.</p>" +
       '<p class="sheet-text"><b>' + esc(backupStatus()) + "</b></p>" +
@@ -1296,18 +1275,23 @@
   function exportBackup() {
     StudyData.exportBackup().then(function (b) {
       data.lastBackup = new Date().toISOString();
-      const file = new File([b.text], b.filename, { type: "application/json" });
-      // On iPhone, the Share menu lets you "Save to Files". Elsewhere, download.
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        return navigator.share({ files: [file], title: "Study Mate backup" }).then(function () {
-          backupDone();
-        }).catch(function (err) {
-          if (err && err.name === "AbortError") return;   // you closed the Share menu
-          downloadFile(file);
-        });
-      }
-      downloadFile(file);
-    });
+      return shareFile(new File([b.text], b.filename, { type: "application/json" }), "Study Mate backup");
+    }).then(function (ok) { if (ok) backupDone(); });
+  }
+
+  // On iPhone, open the Share menu. On a computer, download the file.
+  // Answers true if the file was handed over, false if you closed the menu.
+  function shareFile(file, title) {
+    const phone = window.matchMedia("(pointer: coarse)").matches;
+    if (phone && navigator.canShare && navigator.canShare({ files: [file] })) {
+      return navigator.share({ files: [file], title: title }).then(function () { return true; }).catch(function (err) {
+        if (err && err.name === "AbortError") return false;
+        downloadFile(file);
+        return true;
+      });
+    }
+    downloadFile(file);
+    return Promise.resolve(true);
   }
 
   function downloadFile(file) {
@@ -1319,13 +1303,12 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-    backupDone();
   }
 
   function backupDone() {
     closeSheet();
     toast("Backup saved. Keep the file somewhere safe.");
-    if (currentTab === "today") show();
+    if (currentTab === "more") renderers.more();
   }
 
   function readBackupFile(file) {
@@ -1364,8 +1347,11 @@
   // Sheet (slide-up panel)
   // ---------------------------------------------------------------------------
   let lastFocus = null;
+  let closing = null;
+  let outside = false;          // another window saved something we have not shown yet
   function openSheet(inner) {
-    lastFocus = document.activeElement;
+    clearTimeout(closing);                 // a new panel may open while the old one slides away
+    if (sheet.hidden) lastFocus = document.activeElement;
     sheet.innerHTML = '<div class="sheet-grip" aria-hidden="true"></div>' + inner;
     sheet.hidden = false;
     backdrop.hidden = false;
@@ -1377,25 +1363,60 @@
     sheet.focus({ preventScroll: true });
   }
   function closeSheet() {
-    if (sheet.hidden) return;
+    if (sheet.hidden) { if (outside) newsFromOutside(); return; }
     sheet.classList.add("is-closing");
     backdrop.classList.add("is-closing");
-    setTimeout(function () {
+    closing = setTimeout(function () {
       sheet.hidden = true;
       backdrop.hidden = true;
       sheet.innerHTML = "";
       if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+      if (outside) newsFromOutside();
     }, reduceMotion ? 0 : 250);
   }
   backdrop.addEventListener("click", closeSheet);
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { closeSheet(); return; }
+    // Keep Tab inside the open panel.
+    if (e.key === "Tab" && !sheet.hidden) {
+      const all = Array.from(sheet.querySelectorAll("button, input, select, textarea, a[href]")).filter(function (el) { return !el.disabled && el.offsetParent; });
+      const first = all[0], last = all[all.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    // On a computer: press N to add homework from any screen.
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (e.key.toLowerCase() === "n" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && sheet.hidden && data) { e.preventDefault(); openAddSheet({}); }
+  });
 
   // ---------------------------------------------------------------------------
   // Moving between screens
   // ---------------------------------------------------------------------------
-  const renderers = { today: renderToday, week: renderWeek, homework: renderHomework, exams: renderExams, timer: renderTimer };
+  // today.js, week.js and progress.js add their screens to this list.
+  const renderers = { timetable: renderWeek, homework: renderHomework, exams: renderExams, timer: renderTimer };
+
+  // Draw the current screen again without the "page turn" and without jumping.
+  function redraw() {
+    if (!currentTab) return;
+    renderers[currentTab]();
+    if (app.firstElementChild) app.firstElementChild.style.animation = "none";
+  }
+  // Are you typing, or is there something typed that is not saved yet?
+  function busy() {
+    if (!sheet.hidden) return true;
+    const el = document.activeElement;
+    if (el && app.contains(el) && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return true;
+    return Array.from(app.querySelectorAll("form input")).some(function (i) { return i.value !== i.defaultValue; });
+  }
+  function newsFromOutside() {
+    outside = busy();
+    if (!outside) reload();
+  }
+  function reload() { return loadAll().then(redraw); }
 
   function show() {
+    if (!data) return;                     // still loading: the start code calls show() when it is ready
     const tab = (location.hash || "#today").slice(1);
     const name = renderers[tab] ? tab : "today";
     const goingBack = currentTab && TABS.indexOf(name) < TABS.indexOf(currentTab);
@@ -1403,8 +1424,11 @@
     currentTab = name;
     closeSheet();
 
+    // On a phone, screens without their own button light up "More".
+    const link = document.querySelector('.tabbar a[data-tab="' + name + '"]');
+    const lit = link && link.offsetParent ? name : "more";
     document.querySelectorAll(".tabbar a").forEach(function (a) {
-      if (a.dataset.tab === name) a.setAttribute("aria-current", "page");
+      if (a.dataset.tab === lit) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
 
@@ -1414,12 +1438,12 @@
 
     // Keep Today and Timetable current while the app stays open.
     clearInterval(clockTimer);
-    if (name === "today" || name === "week") {
+    if (name === "today" || name === "timetable") {
       clockTimer = setInterval(function () {
-        if (sheet.hidden) {
-          renderers[name]();
-          if (app.firstElementChild) app.firstElementChild.style.animation = "none";
-        }
+        if (busy()) return;
+        // A redraw would drop the keyboard or VoiceOver position, so wait.
+        if (app.contains(document.activeElement)) return;
+        if (outside) newsFromOutside(); else redraw();
       }, 60000);
     }
   }
@@ -1444,13 +1468,16 @@
       StudyData.getLastBackup(),
       StudyData.getStudyLog(),
       StudyData.getTimerState(),
+      StudyData.getPlanner(),
+      StudyData.getExamples(),
     ]).then(function (r) {
       const subjects = {};
       r[0].forEach(function (s) { subjects[s.id] = s; });
       data = {
         subjects: subjects, periods: r[1], timetable: r[2], homework: r[3], exams: r[4],
-        afterSchool: r[5], deadlines: r[6], timerSettings: r[7], lastBackup: r[8], studyLog: r[9],
+        afterSchool: r[5], deadlines: r[6], timerSettings: r[7], lastBackup: r[8], studyLog: r[9], examples: r[12],
       };
+      Object.assign(data, r[11]);          // prefs, nights, sleep, scores, mistakes, habits, goals
       timerState = r[10] || Pomodoro.fresh(data.timerSettings);
     });
   }
@@ -1465,10 +1492,28 @@
     });
   }
 
+  // The tools the other screen files use.
+  window.StudyUI = {
+    screens: renderers, app: app, sheet: sheet, esc: esc, plural: plural, toast: toast, subject: subject,
+    data: function () { return data; }, reload: reload, redraw: redraw, openSheet: openSheet, closeSheet: closeSheet,
+    openAddSheet: openAddSheet, openHomeworkSheet: openHomeworkSheet, openDateSheet: openDateSheet, openLessonSheet: openLessonSheet,
+    openBackupSheet: openBackupSheet, taskRow: taskRow, wireChecks: wireChecks, lessonBlocks: lessonBlocks, dueLabel: dueLabel,
+    fmtMinutes: fmtMinutes, startTimerFor: startTimerFor, finishItem: finishItem, subjectChips: subjectChips, tickSvg: tickSvg,
+    alertsRowHtml: alertsRowHtml, wireAlertsRow: wireAlertsRow, newAlerts: newAlerts, allAlerts: allAlerts, sendAlerts: sendAlerts,
+    backupStatus: backupStatus, saveWarning: saveWarning, allDates: allDates,
+  };
+
+  // Another Study Mate window saved. Show it now, or as soon as you are not
+  // in the middle of something.
+  StudyData.onOutsideChange = newsFromOutside;
+
+  // Wait until every screen file is loaded, then start.
+  document.addEventListener("DOMContentLoaded", function () {
   loadAll().then(function () { show(); checkReminders(); checkTimer(); }).catch(function (err) {
     console.error(err);
     app.innerHTML =
       '<div class="view load-error"><h1 class="view-title">Your study data did not load.</h1>' +
       '<p class="view-sub">Close the app and open it again. If this keeps happening, the data file has a mistake in it.</p></div>';
+  });
   });
 })();

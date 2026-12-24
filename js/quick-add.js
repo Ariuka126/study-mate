@@ -24,17 +24,25 @@
   // "strip": if your text STARTS with one of these words, it is taken out of
   // the title, because the subject already says it ("physics worksheet" ->
   // subject Physics, title "Worksheet"). Codes like "HSK 4" are kept.
+  // Mongolian words work too. (\b, "edge of a word", only understands English
+  // letters, so the Mongolian words are written without it.)
   const SUBJECT_WORDS = [
-    { id: "ms",    find: /\b(script|bichig)\b|бичиг/i,                       strip: /^mongolian script\b|^script\b/i },
-    { id: "mlang", find: /\bmongol(ian)?\b|монгол/i,                          strip: /^mongolian( language)?\b/i },
-    { id: "phys",  find: /\bphys(ics)?\b/i,                                   strip: /^physics\b|^phys\b/i },
-    { id: "chem",  find: /\bchem(istry)?\b/i,                                 strip: /^chemistry\b|^chem\b/i },
+    { id: "gp",    find: /\b(gp|global)\b/i,                                  strip: /^global perspectives?\b|^gp\b/i },
+    { id: "ms",    find: /\b(script|bichig)\b|бичиг/i,                       strip: /^mongolian script\b|^script\b|^монгол бичиг(?=\s)/i },
+    { id: "lit",   find: /\blit(erature)?\b|зохиол/i,                        strip: /^(mongolian )?literature\b|^lit\b|^(уран )?зохиол(?=\s)/i },
+    { id: "mlang", find: /\bmongol(ian)?\b|\bmlang\b|монгол/i,                strip: /^mongolian( language)?\b|^mlang\b|^монгол( хэл)?(?=\s)/i },
+    { id: "phys",  find: /\bphys(ics)?\b|физик/i,                             strip: /^physics\b|^phys\b|^физик(?=\s)/i },
+    { id: "chem",  find: /\bchem(istry)?\b|хими/i,                            strip: /^chemistry\b|^chem\b|^хими(?=\s)/i },
     { id: "s1",    find: /\b(s1|stats?|statistics)\b/i,                       strip: /^statistics\b|^stats?\b/i },
-    { id: "p1",    find: /\b(p1|pure|maths?)\b/i,                             strip: /^pure maths?( 1)?\b|^maths?\b/i },
-    { id: "cs",    find: /\b(cs|computer|pseudocode|programming|python)\b/i, strip: /^computer science\b|^computer\b|^cs\b/i },
-    { id: "gp",    find: /\b(gp|global)\b/i,                                strip: /^global perspectives?\b|^gp\b/i },
-    { id: "hsk",   find: /\b(hsk|hskk|chinese|hanzi)\b|汉字|中文/i,           strip: /^chinese\b/i },
+    { id: "p1",    find: /\b(p1|pure|maths?)\b|математик/i,                   strip: /^pure maths?( 1)?\b|^maths?\b|^математик(?=\s)/i },
+    { id: "cs",    find: /\b(cs|computer|pseudocode|programming|python)\b/i,  strip: /^computer science\b|^computer\b|^cs\b/i },
+    { id: "hsk",   find: /\b(hsk|hskk|chinese|hanzi)\b|汉字|中文|хятад/i,      strip: /^chinese\b|^хятад( хэл)?(?=\s)/i },
+    { id: "soc",   find: /\bsoc(ial)?\b|нийгэм/i,                             strip: /^social studies\b|^social\b|^soc\b|^нийгэм(?=\s)/i },
+    { id: "eng",   find: /\beng(lish)?\b|англи/i,                             strip: /^english\b|^eng\b|^англи( хэл)?(?=\s)/i },
   ];
+
+  // Monday first, like WEEKDAYS above.
+  const MN_WEEKDAYS = ["даваа", "мягмар", "лхагва", "пүрэв", "баасан", "бямба", "ням"];
 
   function pad(n) { return String(n).padStart(2, "0"); }
   function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -51,6 +59,13 @@
 
   // Each rule finds date words anywhere in the text and turns them into a day.
   const DATE_RULES = [
+    { re: /(?:^|\s)өнөөдөр(?=\s)/i, day: function (m, t) { return t; } },
+    { re: /(?:^|\s)маргааш(?=\s)/i, day: function (m, t) { return addDays(t, 1); } },
+    { re: /(?:^|\s)нөгөөдөр(?=\s)/i, day: function (m, t) { return addDays(t, 2); } },
+    {
+      re: /(?:^|\s)(даваа|мягмар|лхагва|пүрэв|баасан|бямба|ням)(?:\s?гараг)?(?:т|д)?(?=\s)/i,
+      day: function (m, t) { return addDays(t, (MN_WEEKDAYS.indexOf(m[1].toLowerCase()) - (t.getDay() + 6) % 7 + 7) % 7 || 7); },
+    },
     { re: /\b(today|tonight)\b/i, day: function (m, t) { return t; } },
     { re: /\b(tomorrow|tmrw|tmr)\b/i, day: function (m, t) { return addDays(t, 1); } },
     { re: /\bin\s+(\d{1,2})\s+days?\b/i, day: function (m, t) { return addDays(t, Number(m[1])); } },
