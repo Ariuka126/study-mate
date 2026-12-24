@@ -449,6 +449,25 @@ textarea { resize: vertical; display: block; }
 .more .field-pair .btn { margin: 0; }
 .desk-only { display: none; }
 
+/* ---- Long-term plan ---- */
+.step { display: grid; grid-template-columns: 44px 1fr; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.step-body { min-width: 0; padding-top: 8px; }
+.step-name { font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.step-when, .step-note { font-size: 14px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+.step-when b { font-weight: 600; color: var(--felt); margin-right: 4px; }
+.step.is-now .step-when b { color: var(--ember); }
+.step.is-late .step-when b { color: var(--warn); }
+.step.is-done .step-name { color: var(--muted); text-decoration: line-through; }
+.bar { position: relative; height: 8px; border-radius: 4px; background: var(--raised); margin: 8px 0 6px; }
+.bar span { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: #7FA8C9; }
+.step.is-now .bar span { background: var(--ember); }
+.step.is-late .bar span { background: var(--warn); }
+.step.is-done .bar span { background: #56647D; }
+.bar-now { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--felt); }
+.phase { margin-top: 10px; }
+.phase summary { color: var(--felt); font-weight: 600; font-size: 17px; border-bottom: 1px solid var(--line); gap: 12px; }
+#planDelete { margin-top: 16px; }
+
 /* =====================================================================
    Moving between screens: a bar on the phone, a side list on a computer
    ===================================================================== */

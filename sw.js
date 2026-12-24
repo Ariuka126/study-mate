@@ -19,7 +19,7 @@
   When you change the app: bump VERSION below, so phones replace the old copy.
 */
 
-const VERSION = "v3-2";
+const VERSION = "v3-3";
 const CACHE = "study-mate-" + VERSION;
 
 // Every file the app needs to open with no internet. Paths are relative to
@@ -39,6 +39,7 @@ const FILES = [
   "./js/today.js",
   "./js/week.js",
   "./js/progress.js",
+  "./js/plan.js",
   "./fonts/onest-latin.woff2",
   "./fonts/onest-cyrillic.woff2",
   "./fonts/onest-cyrillic-ext.woff2",

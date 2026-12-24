@@ -15,7 +15,7 @@
   const backdrop = document.getElementById("sheetBackdrop");
   const toastEl = document.getElementById("toast");
 
-  const TABS = ["today", "homework", "week", "timer", "exams", "scores", "habits", "timetable", "more"];
+  const TABS = ["today", "homework", "week", "timer", "exams", "scores", "habits", "plan", "timetable", "more"];
   const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

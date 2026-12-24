@@ -240,7 +240,7 @@
 
     app.innerHTML =
       '<div class="view more"><header class="view-head"><h1 class="view-title">More</h1></header>' +
-        '<nav class="more-links" aria-label="More screens"><a href="#scores">Scores and mistakes</a><a href="#habits">Habits and sleep</a><a href="#exams">Tests and deadlines</a><a href="#timetable">School timetable</a></nav>' +
+        '<nav class="more-links" aria-label="More screens"><a href="#scores">Scores and mistakes</a><a href="#habits">Habits and sleep</a><a href="#exams">Tests and deadlines</a><a href="#plan">Long-term plan</a><a href="#timetable">School timetable</a></nav>' +
 
         '<section class="card"><h2 class="card-title">Alerts that ring when the app is closed</h2>' +
           "<p>Your calendar can ring; a web app cannot. Study Mate makes a calendar file: open it and choose Add All.</p>" +

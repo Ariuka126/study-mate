@@ -153,6 +153,7 @@
       ],
       habitLog: {},                // by date: { phone: true }
       goals: {},                   // by the week's Monday: [{ id, text, done }]
+      plan: [],                    // long plan: { id, phase, name, start, end, note, estimate, done }
       sent: {},                    // calendar alerts you have already exported
     };
   }
@@ -243,7 +244,7 @@
     ["periods", "timetable", "afterSchool", "timerSettings"].forEach(function (k) {
       if (d[k] === undefined) d[k] = base[k];
     });
-    ["homework", "exams", "deadlines", "studyLog", "scores", "mistakes"].forEach(function (k) {
+    ["homework", "exams", "deadlines", "studyLog", "scores", "mistakes", "plan"].forEach(function (k) {
       if (!Array.isArray(d[k])) d[k] = [];
     });
     d.timerSettings = Object.assign({}, base.timerSettings, d.timerSettings);
@@ -264,7 +265,7 @@
   // description, or "" if it looks fine. Used for saves and for backups.
   const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
-  const LISTS = ["homework", "exams", "deadlines", "studyLog", "scores", "mistakes", "habits"];
+  const LISTS = ["homework", "exams", "deadlines", "studyLog", "scores", "mistakes", "habits", "plan"];
 
   // Turns anything into a real date like "2027-01-05". A slip like
   // "20277-01-05" becomes 2027. If nothing can be read, it becomes today, so
@@ -318,6 +319,12 @@
     each("mistakes", function (x) {
       x.subject = sub(x.subject) || "math"; x.text = text(x.text); x.next = fixDate(x.next);
       x.level = Math.max(0, Math.floor(num(x.level, 0))); x.learned = Boolean(x.learned);
+    });
+    each("plan", function (x) {
+      x.phase = text(x.phase); x.name = text(x.name) || "Step"; x.note = text(x.note);
+      x.start = fixDate(x.start); x.end = fixDate(x.end);
+      if (x.end < x.start) x.end = x.start;
+      x.estimate = Boolean(x.estimate); x.done = Boolean(x.done);
     });
     each("habits", function (x) { x.name = text(x.name) || "Habit"; if (x.auto !== "sleep" && x.auto !== "check") delete x.auto; });
     each("studyLog", function (x) {
@@ -526,7 +533,7 @@
     // Everything the planner needs, in one go.
     getPlanner: function () {
       const out = {};
-      ["prefs", "nights", "sleep", "scores", "mistakes", "habits", "habitLog", "goals", "sent"].forEach(function (k) { out[k] = store[k]; });
+      ["prefs", "nights", "sleep", "scores", "mistakes", "habits", "habitLog", "goals", "sent", "plan"].forEach(function (k) { out[k] = store[k]; });
       return answer(out);
     },
     savePrefs: function (changes) { Object.assign(store.prefs, changes); save(); return answer(store.prefs); },
@@ -558,6 +565,24 @@
     addMistake: function (x) { return addTo("mistakes", x, { level: 0, learned: false }); },
     updateMistake: function (id, changes) { return updateIn("mistakes", id, changes); },
     deleteMistake: function (id) { return removeFrom("mistakes", id); },
+
+    // Adds a pasted plan. A step or date with the same name is updated, so
+    // pasting twice makes no doubles, and a step you ticked stays ticked.
+    savePlan: function (steps, dates) {
+      steps.forEach(function (s) {
+        const old = store.plan.find(function (x) { return x.name === s.name; });
+        if (old) Object.assign(old, s, { done: old.done || s.done });
+        else store.plan.push(Object.assign({ id: newId() }, s));
+      });
+      dates.forEach(function (x) {
+        const old = store.deadlines.find(function (y) { return y.name === x.name; });
+        if (old) { old.date = x.date; old.sample = false; }
+        else store.deadlines.push({ id: newId(), name: x.name, date: x.date, sample: false });
+      });
+      save(); return answer(true);
+    },
+    updateStep: function (id, changes) { return updateIn("plan", id, changes); },
+    clearPlan: function () { store.plan = []; save(); return answer(true); },
 
     addHabit: function (name) { return addTo("habits", { name: name }, {}); },
     deleteHabit: function (id) { return removeFrom("habits", id); },

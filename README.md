@@ -19,6 +19,7 @@ Plain HTML, CSS and JavaScript. No frameworks and no build step.
 | `js/pomodoro.js` | The focus timer rules. |
 | `js/sky.js` | Draws the steppe, the ger and your stars. |
 | `js/app.js` | Shared parts, and the Homework, Timetable, Tests and Timer screens. |
+| `js/plan.js` | The long-term plan, pasted in as text. |
 | `js/today.js`, `js/week.js`, `js/progress.js` | The Today screen, the week planner, and Scores, Habits and More. |
 | `sw.js` | Keeps a copy of the app for offline use. **Change `VERSION` in it every time you change the app**, or phones keep the old one. |
 | `tests/` | Checks you can run on a computer (see below). |
