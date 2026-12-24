@@ -62,11 +62,15 @@ async function run() {
       { id: "again", subject: "p1", title: "Exercise 4C, circular measure", due: "2027-01-12", done: false, created: "2027-01-10T10:00:00.000Z" },
     ];
     old.exams = [{ id: "hsk4", name: "HSK 4", date: "2027-03-20", sample: true }, { id: "real", name: "Real", date: "2027-05-01", sample: false }];
-    const { StudyData } = fakeBrowser({ "studymate.v1": JSON.stringify(old) });
-    assert.strictEqual((await StudyData.getHomework()).length, 4);
+    const { StudyData, notebook } = fakeBrowser({ "studymate.v1": JSON.stringify(old) });
+    // Opening the app again and again must not remove anything more.
+    const again = fakeBrowser(fakeBrowser(notebook).notebook);
+    assert.strictEqual((await again.StudyData.getHomework()).map((h) => h.id).join(), "mine,again");
+    // The two examples are gone by themselves; what you typed stays.
+    assert.strictEqual((await StudyData.getHomework()).map((h) => h.id).join(), "mine,again");
     assert.strictEqual((await StudyData.getPlanner()).prefs.bed, "00:00");
     const found = await StudyData.getExamples();
-    assert.strictEqual(found.homework.length, 2);
+    assert.strictEqual(found.homework.length, 0);
     assert.strictEqual(found.dates.length, 1);
     await StudyData.removeExamples();
     assert.strictEqual((await StudyData.getHomework()).map((h) => h.id).join(), "mine,again");

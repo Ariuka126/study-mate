@@ -143,9 +143,8 @@
     const n = d.examples.homework.length + d.examples.dates.length;
     if (!n) return "";
     return (
-      '<section class="card"><h2 class="card-title">Clean out the examples</h2>' +
-        "<p>The app came with " + UI.plural(d.examples.homework.length, "invented homework item") + " and " + UI.plural(d.examples.dates.length, "guessed date") +
-        ". They would end up in your plan. Things you typed yourself stay.</p>" +
+      '<section class="card"><h2 class="card-title">Check the guessed dates</h2>' +
+        "<p>The app came with " + UI.plural(d.examples.dates.length, "guessed date") + " for exams and deadlines. Things you typed yourself stay.</p>" +
         '<button class="btn quiet" type="button" id="cleanUp">See and remove them</button></section>'
     );
   }

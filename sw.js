@@ -19,7 +19,7 @@
   When you change the app: bump VERSION below, so phones replace the old copy.
 */
 
-const VERSION = "v3-1";
+const VERSION = "v3-2";
 const CACHE = "study-mate-" + VERSION;
 
 // Every file the app needs to open with no internet. Paths are relative to

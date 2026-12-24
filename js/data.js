@@ -166,6 +166,14 @@
     "Copy 20 words in Mongolian script", "Past paper 22, questions 1 to 4", "HSK 4 lesson 7 vocabulary",
     "Permutations practice set", "Trace table for bubble sort", "Read chapter 9, reaction kinetics",
   ];
+  // The example homework is deleted by itself. The guessed dates stay until you
+  // look at them, because some of them may be right.
+  function dropExampleHomework() {
+    const ids = findExamples().homework.map(function (h) { return h.id; });
+    if (!ids.length) return;
+    store.homework = store.homework.filter(function (h) { return ids.indexOf(h.id) < 0; });
+    save();
+  }
   function findExamples() {
     // Homework added in this version has "minutes"; the examples never did.
     // All nine were created in the same moment, the first time the app opened.
@@ -173,8 +181,10 @@
     const old = store.homework.filter(function (h) { return h.minutes === undefined && OLD_HOMEWORK.indexOf(h.title) >= 0; });
     const first = old.map(function (h) { return h.created || ""; }).sort()[0] || "";
     const born = new Date(first).getTime();
+    const group = old.filter(function (h) { return Math.abs(new Date(h.created).getTime() - born) < 2000; });
     return {
-      homework: old.filter(function (h) { return Math.abs(new Date(h.created).getTime() - born) < 2000; }),
+      // One alone could be yours, so only a group counts.
+      homework: group.length > 1 ? group : [],
       dates: store.exams.concat(store.deadlines).filter(function (x) { return x.sample; }),
     };
   }
@@ -432,6 +442,7 @@
   }
 
   store = load();
+  dropExampleHomework();
 
   // Study Mate open in two windows on the computer: when the other window
   // saves, take its newer data instead of overwriting it with ours.
@@ -592,6 +603,7 @@
         // Keep what you had, in case the backup was the wrong file.
         try { window.localStorage.setItem(STORAGE_KEY + ".before-import", JSON.stringify(store)); } catch (err) { /* no room: go on */ }
         store = upgrade(JSON.parse(text));
+        dropExampleHomework();
         save();
         return answer(true);
       });
