@@ -69,7 +69,7 @@
 
     app.innerHTML =
       '<div class="view">' +
-        '<header class="view-head week-head"><div><h1 class="view-title">' + short(monday) + " to " + short(sunday) + '</h1><p class="view-sub">' + year + ' weekly planner. <a href="#timetable">School timetable</a></p></div>' +
+        '<header class="view-head week-head"><div><h1 class="view-title">' + short(monday) + " to " + short(sunday) + '</h1><p class="view-sub">' + year + ' weekly planner. <a href="#report">Weekly report</a> and <a href="#timetable">school timetable</a></p></div>' +
           '<div class="week-nav"><button type="button" id="wPrev" aria-label="Week before">\u2190</button><button type="button" id="wNow">This week</button><button type="button" id="wNext" aria-label="Week after">\u2192</button></div></header>' +
         '<div class="months" role="group" aria-label="Jump to a month">' + MONTHS.map(function (m, i) {
           return '<button type="button" data-month="' + i + '"' + (i === midMonth ? ' aria-current="true"' : "") + ">" + m + "</button>";

@@ -252,7 +252,7 @@
     app.innerHTML =
       '<div class="view today">' + heroHtml(p, d) + UI.saveWarning() +
         '<div class="columns"><div class="main-col">' +
-          dueNowHtml(d) + sleepHtml(d) + checkHtml(d) + overdueTests(d, p.day) + planHtml(p, d) +
+          UI.reportRowHtml() + dueNowHtml(d) + sleepHtml(d) + checkHtml(d) + overdueTests(d, p.day) + planHtml(p, d) +
         '</div><aside class="side-col">' +
           UI.alertsRowHtml() + examplesHtml(d) + lessonsHtml(p, d) + datesHtml() + habitsHtml(p, d) +
         "</aside></div></div>";
