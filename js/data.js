@@ -140,6 +140,7 @@
         chores: 60,                // minutes, 0 for none
         focus: ["phys", "math", "cs"],   // the subjects you find hardest
         breakFrom: null, breakTo: null,  // school holiday, first and last day
+        reportSound: true,         // the sound when you cross off a line
         olympiadDays: [],          // days with 7:00 chemistry prep, Monday = 0
       },
       nights: {},                  // by date: { dayType, checks: { lit: "none" }, done: { key: { at, subject } } }
@@ -153,7 +154,10 @@
       ],
       habitLog: {},                // by date: { phone: true }
       goals: {},                   // by the week's Monday: [{ id, text, done }]
-      plan: [],                    // long plan: { id, phase, name, start, end, note, estimate, done }
+      // The weekly report, by the week's Monday. ticks: this week's part of a long
+      // step, or a test. extra: lines you typed yourself.
+      report: {},                  // { ticks: { "part:id": true }, extra: [{ id, text, done }] }
+      plan: [],                    // long plan: { id, phase, name, start, end, note, estimate, done, doneAt }
       sent: {},                    // calendar alerts you have already exported
     };
   }
@@ -248,7 +252,7 @@
       if (!Array.isArray(d[k])) d[k] = [];
     });
     d.timerSettings = Object.assign({}, base.timerSettings, d.timerSettings);
-    ["nights", "sleep", "habitLog", "goals", "sent"].forEach(function (k) {
+    ["nights", "sleep", "habitLog", "goals", "report", "sent"].forEach(function (k) {
       if (!isPlain(d[k])) d[k] = {};
     });
     if (!Array.isArray(d.habits)) d.habits = base.habits;
@@ -324,7 +328,7 @@
       x.phase = text(x.phase); x.name = text(x.name) || "Step"; x.note = text(x.note);
       x.start = fixDate(x.start); x.end = fixDate(x.end);
       if (x.end < x.start) x.end = x.start;
-      x.estimate = Boolean(x.estimate); x.done = Boolean(x.done);
+      x.estimate = Boolean(x.estimate); x.done = Boolean(x.done); x.doneAt = x.done ? moment(x.doneAt) : null;
     });
     each("habits", function (x) { x.name = text(x.name) || "Habit"; if (x.auto !== "sleep" && x.auto !== "check") delete x.auto; });
     each("studyLog", function (x) {
@@ -332,7 +336,7 @@
       x.title = x.title ? text(x.title) : null;
     });
     // Things stored by date: drop anything that is not a small record.
-    ["nights", "sleep", "habitLog", "goals", "sent"].forEach(function (k) {
+    ["nights", "sleep", "habitLog", "goals", "report", "sent"].forEach(function (k) {
       if (!isPlain(d[k])) d[k] = {};
       if (k === "sent") return;
       Object.keys(d[k]).forEach(function (day) {
@@ -360,9 +364,18 @@
     Object.keys(d.goals).forEach(function (w) {
       d.goals[w] = d.goals[w].filter(isPlain).map(function (g) { return { id: text(g.id) || newId(), text: text(g.text), done: Boolean(g.done) }; });
     });
+    Object.keys(d.report).forEach(function (w) {
+      const r = d.report[w], ticks = {};
+      Object.keys(isPlain(r.ticks) ? r.ticks : {}).forEach(function (k) { if (r.ticks[k]) ticks[k] = true; });
+      d.report[w] = {
+        ticks: ticks,
+        extra: (Array.isArray(r.extra) ? r.extra : []).filter(isPlain).map(function (x) { return { id: text(x.id) || newId(), text: text(x.text), done: Boolean(x.done) }; }),
+      };
+    });
 
     const p = d.prefs, b = base.prefs;
     if (!HHMM.test(p.bed)) p.bed = b.bed;
+    p.reportSound = Boolean(p.reportSound);
     p.nap = Math.max(0, Math.min(60, num(p.nap, b.nap)));
     p.chores = Math.max(0, Math.min(120, num(p.chores, b.chores)));
     p.focus = Array.isArray(p.focus) ? p.focus.filter(sub) : b.focus;
@@ -430,6 +443,11 @@
   function nightOf(day) {
     if (!isPlain(store.nights[day])) store.nights[day] = {};
     return store.nights[day];
+  }
+
+  function reportOf(monday) {
+    if (!isPlain(store.report[monday])) store.report[monday] = { ticks: {}, extra: [] };
+    return store.report[monday];
   }
 
   // Checks a backup file's text WITHOUT changing anything.
@@ -533,7 +551,7 @@
     // Everything the planner needs, in one go.
     getPlanner: function () {
       const out = {};
-      ["prefs", "nights", "sleep", "scores", "mistakes", "habits", "habitLog", "goals", "sent", "plan"].forEach(function (k) { out[k] = store[k]; });
+      ["prefs", "nights", "sleep", "scores", "mistakes", "habits", "habitLog", "goals", "report", "sent", "plan"].forEach(function (k) { out[k] = store[k]; });
       return answer(out);
     },
     savePrefs: function (changes) { Object.assign(store.prefs, changes); save(); return answer(store.prefs); },
@@ -592,6 +610,27 @@
       save(); return answer(true);
     },
     saveGoals: function (monday, list) { store.goals[monday] = list; save(); return answer(list); },
+
+    // ---- Weekly report ----
+    setReportTick: function (monday, key, on) {
+      const r = reportOf(monday);
+      if (on) r.ticks[key] = true; else delete r.ticks[key];
+      save(); return answer(true);
+    },
+    addReportLine: function (monday, words) {
+      const x = { id: newId(), text: words, done: false };
+      reportOf(monday).extra.push(x);
+      save(); return answer(x);
+    },
+    setReportLineDone: function (monday, id, done) {
+      reportOf(monday).extra.forEach(function (x) { if (x.id === id) x.done = Boolean(done); });
+      save(); return answer(true);
+    },
+    deleteReportLine: function (monday, id) {
+      const r = reportOf(monday);
+      r.extra = r.extra.filter(function (x) { return x.id !== id; });
+      save(); return answer(true);
+    },
     markSent: function (marks) { Object.assign(store.sent, marks); save(); return answer(true); },
 
     getExamples: function () { return answer(findExamples()); },

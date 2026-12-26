@@ -106,7 +106,7 @@
     app.querySelectorAll("[data-step]").forEach(function (b) {
       b.addEventListener("click", function () {
         const open = Array.from(app.querySelectorAll("details")).map(function (x) { return x.open; });
-        StudyData.updateStep(b.dataset.step, { done: b.getAttribute("aria-checked") !== "true" }).then(UI.reload).then(function () {
+        StudyData.updateStep(b.dataset.step, b.getAttribute("aria-checked") !== "true" ? { done: true, doneAt: new Date().toISOString() } : { done: false, doneAt: null }).then(UI.reload).then(function () {
           app.querySelectorAll("details").forEach(function (x, i) { x.open = open[i]; });
         });
       });

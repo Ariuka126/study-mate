@@ -20,6 +20,7 @@ Plain HTML, CSS and JavaScript. No frameworks and no build step.
 | `js/sky.js` | Draws the steppe, the ger and your stars. |
 | `js/app.js` | Shared parts, and the Homework, Timetable, Tests and Timer screens. |
 | `js/plan.js` | The long-term plan, pasted in as text. |
+| `js/report.js` | The weekly report: the long list, the crossing-off line, the sparks and the sound. |
 | `js/today.js`, `js/week.js`, `js/progress.js` | The Today screen, the week planner, and Scores, Habits and More. |
 | `sw.js` | Keeps a copy of the app for offline use. **Change `VERSION` in it every time you change the app**, or phones keep the old one. |
 | `tests/` | Checks you can run on a computer (see below). |
@@ -99,5 +100,6 @@ git restore js/app.js
 - [x] Phase 1: design and screens with sample data, quick-add homework, scholarship deadlines in the countdown
 - [x] Phase 2: real saving, edit and delete homework, timetable editor, countdown editor, backup and export to a file, works offline, Pomodoro timer
 - [x] Phase 3: tonight's plan, calendar alerts, week planner, scores and mistakes, habits and sleep, new look for phone and computer
+- [x] Weekly report: one long list for the week, with a crossing-off animation
 - [ ] Phase 4: sync between phone and computer
 - [ ] Phase 5: past paper tracker, syllabus checklist, HSK flashcards, AI planner and quiz

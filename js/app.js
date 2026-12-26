@@ -1,7 +1,7 @@
 /*
   app.js — the shared parts (buttons, panels, moving between screens) and the
   Homework, Timetable, Countdown and Timer screens. The other screens are in
-  today.js, week.js and progress.js; they use the helpers in window.StudyUI.
+  today.js, week.js, report.js, progress.js and plan.js; they use the helpers in window.StudyUI.
 
   It never stores data itself. It always asks js/data.js (StudyData),
   so the place where data is kept can change later without touching this file.
@@ -15,7 +15,7 @@
   const backdrop = document.getElementById("sheetBackdrop");
   const toastEl = document.getElementById("toast");
 
-  const TABS = ["today", "homework", "week", "timer", "exams", "scores", "habits", "plan", "timetable", "more"];
+  const TABS = ["today", "homework", "week", "report", "timer", "exams", "scores", "habits", "plan", "timetable", "more"];
   const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -1495,7 +1495,7 @@
   // The tools the other screen files use.
   window.StudyUI = {
     screens: renderers, app: app, sheet: sheet, esc: esc, plural: plural, toast: toast, subject: subject,
-    data: function () { return data; }, reload: reload, redraw: redraw, openSheet: openSheet, closeSheet: closeSheet,
+    data: function () { return data; }, reload: reload, refresh: loadAll, redraw: redraw, openSheet: openSheet, closeSheet: closeSheet,
     openAddSheet: openAddSheet, openHomeworkSheet: openHomeworkSheet, openDateSheet: openDateSheet, openLessonSheet: openLessonSheet,
     openBackupSheet: openBackupSheet, taskRow: taskRow, wireChecks: wireChecks, lessonBlocks: lessonBlocks, dueLabel: dueLabel,
     fmtMinutes: fmtMinutes, startTimerFor: startTimerFor, finishItem: finishItem, subjectChips: subjectChips, tickSvg: tickSvg,
